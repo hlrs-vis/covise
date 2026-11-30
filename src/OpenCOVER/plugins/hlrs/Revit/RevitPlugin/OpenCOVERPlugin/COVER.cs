@@ -166,6 +166,7 @@ namespace OpenCOVERPlugin
         public enum CoordSystem { ProjectOrigin=1, ProjectBasePoint, SharedBasePoint, GeoReferenced};
         public CoordSystem currentCoordSystem= CoordSystem.ProjectOrigin;
         public bool doRotate=false;
+        public bool walkOnCeilings = false;
         public RevitLinkInstance CurrentLink = null;
         public int LinkedDocumentID = 0;
         public int RevitVersion = 0;
@@ -197,8 +198,7 @@ namespace OpenCOVERPlugin
             BuiltInCategory.OST_Subdivision,
 #endif
             BuiltInCategory.OST_Ramps,
-            BuiltInCategory.OST_Floors,
-            BuiltInCategory.OST_Ceilings
+            BuiltInCategory.OST_Floors
         };
 
         public HashSet<ElementId> SystemTypeCache { get; set; } = new(){};
@@ -2288,6 +2288,8 @@ namespace OpenCOVERPlugin
             if (elem.Category == null) return false;
 
             var category = GetBuiltInCategory(elem);
+            if (category == BuiltInCategory.OST_Ceilings && walkOnCeilings)
+                return true;
             return WalkableSurfaceCategories.Contains(category);
         }
 
@@ -4185,6 +4187,7 @@ namespace OpenCOVERPlugin
             {
                 CAVEHost = createdInfoEntity.Get<string>("CAVEHost");
                 doRotate = createdInfoEntity.Get<bool>("doRotate");
+                walkOnCeilings = createdInfoEntity.Get<bool>("walkOnCeilings");
                 currentCoordSystem = (CoordSystem)createdInfoEntity.Get<int>("CoordSystem");
             }
 
@@ -4215,6 +4218,10 @@ namespace OpenCOVERPlugin
                 entity.Set("doRotate",
                   doRotate);
 
+                entity.Set("walkOnCeilings",
+                  walkOnCeilings);
+                
+
                 entity.Set("CoordSystem",
                   (int)currentCoordSystem);
 
@@ -4242,6 +4249,8 @@ namespace OpenCOVERPlugin
             fieldBuilder2.SetDocumentation("rotate project to true north.");
             FieldBuilder fieldBuilder3 = schemaBuilder.AddSimpleField("CoordSystem", typeof(int));
             fieldBuilder3.SetDocumentation("coordinatesystem to use.");
+            FieldBuilder fieldBuilder4 = schemaBuilder.AddSimpleField("walkOnCeiling", typeof(bool));
+            fieldBuilder2.SetDocumentation("walk on ceilings.");
 
             ConnectionInfoSchema = schemaBuilder.Finish(); // register the Schema object
         }
@@ -4261,6 +4270,9 @@ namespace OpenCOVERPlugin
 
                     entity.Set("doRotate",
                       doRotate);
+
+                    entity.Set("walkOnCeilings",
+                      walkOnCeilings);
 
                     entity.Set("CoordSystem",
                       (int)currentCoordSystem);
