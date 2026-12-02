@@ -40,14 +40,12 @@ compile_commands.json
 /linux64opt
 /linuxarm
 /linuxarmopt
-/rhel8
-/rhel8opt
 /rhel9
 /rhel9opt
-/jammy
-/jammyopt
 /noble
 /nobleopt
+/trixie
+/trixieopt
 /darwin
 /darwinopt
 /macos
@@ -100,6 +98,8 @@ compile_commands.json
 /rhel6opt
 /rhel7
 /rhel7opt
+/rhel8
+/rhel8opt
 /teck
 /teckopt
 /gcc4
@@ -210,6 +210,8 @@ compile_commands.json
 /lennyopt
 /squeeze
 /squeezeopt
+/buster
+/busteropt
 /dapper
 /dapperopt
 /edgy
@@ -274,6 +276,8 @@ compile_commands.json
 /bionicopt
 /focal
 /focalopt
+/jammy
+/jammyopt
 /macx
 /macxopt
 /tiger

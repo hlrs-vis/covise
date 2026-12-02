@@ -36,10 +36,9 @@ zebu            Visual Studio 2015 Update 3, 2017 or 2019 for x86_64
 linux32         Generic x86 Linux
 linux64         Generic x86_64 Linux
 linuxarm        Generic aarch64 Linux
-rhel8           Red Hat Enterprise Linux/CentOS 8 with updates on x86_64 (64 bit mode)
 rhel9           Red Hat Enterprise Linux/CentOS/Rocky 9 with updates on x86_64 (64 bit mode)
-jammy           Ubuntu 22.04 Jammy Jellyfish on x86_64 (64 bit mode)
 noble           Ubuntu 24.04 Noble Numbat on x86_64 (64 bit mode)
+trixie          Debian Linux 13 (Trixie) with updates on x86_64
 
 darwin          Generic macOS
 macos           macOS, x86_64 or arm64 with libc++
@@ -79,6 +78,7 @@ rhel52          Red Hat Enterprise Linux 5.2 with updates on x86_64 (64 bit mode
 rhel53          Red Hat Enterprise Linux 5.3 with updates on x86_64 (64 bit mode)
 rhel6           Red Hat Enterprise Linux 6 with updates on x86_64 (64 bit mode)
 rhel7           Red Hat Enterprise Linux/CentOS 7 with updates on x86_64 (64 bit mode)
+rhel8           Red Hat Enterprise Linux/CentOS 8 with updates on x86_64 (64 bit mode)
 
 teck            Fedora Linux Core 3 with updates on ia32
 gcc4            Fedora Linux Core 4 with updates on ia32
@@ -173,6 +173,7 @@ werewolf        Ubuntu 15.10 Wily Werewolf on x86_64 (64 bit mode)
 xerus           Ubuntu 16.04 Xenial Xerus on x86_64 (64 bit mode)
 bionic          Ubuntu 18.04 Bionic Beaver on x86_64 (64 bit mode)
 focal           Ubuntu 20.04 Focal Fossa on x86_64 (64 bit mode)
+jammy           Ubuntu 22.04 Jammy Jellyfish on x86_64 (64 bit mode)
 
 macx            Mac OS X 10.3, PPC
 tiger           Mac OS X 10.4

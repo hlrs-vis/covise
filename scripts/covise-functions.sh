@@ -96,7 +96,9 @@ guess_archsuffix() {
         case "`uname -m`" in
             x86_64)
                export ARCHSUFFIX=linux64
-               if grep -i -q -s stentz /etc/issue; then
+               if grep -i -q -s "^13." /etc/debian_version; then
+                   export ARCHSUFFIX=trixie
+               elif grep -i -q -s stentz /etc/issue; then
                    export ARCHSUFFIX=x64
                elif grep -i -q -s "Fedora Core release 5" /etc/fedora-release; then
                   export ARCHSUFFIX=bishorn
