@@ -192,6 +192,7 @@ namespace OpenCOVERPlugin
             SettingsDialog d = new SettingsDialog(commandData.Application.ActiveUIDocument.Document);
             d.setHost(COVER.Instance.CAVEHost);
             d.setDoRotate(COVER.Instance.doRotate);
+            d.setWalkOnCeilings(COVER.Instance.walkOnCeilings);
             d.setCoordinateSystem(COVER.Instance.currentCoordSystem);
 
             d.ShowDialog();

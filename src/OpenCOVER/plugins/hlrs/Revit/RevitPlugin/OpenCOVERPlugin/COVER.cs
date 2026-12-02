@@ -4238,7 +4238,7 @@ namespace OpenCOVERPlugin
         {
 
             // Create entity which store created info
-            SchemaBuilder schemaBuilder = new SchemaBuilder(new Guid("720090CB-DA98-40DC-9425-E53F280DA1F0"));
+            SchemaBuilder schemaBuilder = new SchemaBuilder(new Guid("720090CB-DA98-40DC-9425-E53F280DA1F1"));
             schemaBuilder.SetReadAccessLevel(AccessLevel.Public); // allow anyone to read the object
             schemaBuilder.SetWriteAccessLevel(AccessLevel.Public); // restrict writing to this vendor only
             schemaBuilder.SetVendorId("HLRS"); // required because of restricted write-access
@@ -4249,8 +4249,8 @@ namespace OpenCOVERPlugin
             fieldBuilder2.SetDocumentation("rotate project to true north.");
             FieldBuilder fieldBuilder3 = schemaBuilder.AddSimpleField("CoordSystem", typeof(int));
             fieldBuilder3.SetDocumentation("coordinatesystem to use.");
-            FieldBuilder fieldBuilder4 = schemaBuilder.AddSimpleField("walkOnCeiling", typeof(bool));
-            fieldBuilder2.SetDocumentation("walk on ceilings.");
+            FieldBuilder fieldBuilder4 = schemaBuilder.AddSimpleField("walkOnCeilings", typeof(bool));
+            fieldBuilder4.SetDocumentation("walk on ceilings.");
 
             ConnectionInfoSchema = schemaBuilder.Finish(); // register the Schema object
         }
