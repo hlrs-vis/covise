@@ -438,8 +438,9 @@ Source: {#EXTERNLIBS}\ALVAR\bin\*.dll; Excludes: "*d.dll,*.BIN,*.pdb"; DestDir: 
 Source: {#EXTERNLIBS}\ALVAR\bin\alvarplugins\*.dll; Excludes: "*d.dll,*.BIN,*.pdb"; DestDir: {#DLIB}\alvarplugins; Components: opencover
 ;Source: {#EXTERNLIBS}\opencv\build\x64\vc10\bin\*.dll;  Flags: skipifsourcedoesntexist; DestDir: {#DLIB}; Components: opencover
 ;Source: {#EXTERNLIBS}\opencv3\x64\vc11\bin\*.dll;  Flags: skipifsourcedoesntexist; DestDir: {#DLIB}; Components: opencover
-Source: {#EXTERNLIBS}\OpenCV2\x64\vc14\bin\*.dll;  Excludes: "*d.dll, *.BIN,*.pdb"; Flags: skipifsourcedoesntexist; DestDir: {#DLIB}; Components: opencover  
-Source: {#EXTERNLIBS}\opencv4\x64\vc17\bin\*.dll;  Excludes: "*d.dll, *.BIN,*.pdb"; Flags: skipifsourcedoesntexist; DestDir: {#DLIB}; Components: opencover  
+;Source: {#EXTERNLIBS}\OpenCV2\x64\vc14\bin\*.dll;  Excludes: "*d.dll, *.BIN,*.pdb"; Flags: skipifsourcedoesntexist; DestDir: {#DLIB}; Components: opencover  
+;Source: {#EXTERNLIBS}\opencv4\x64\vc17\bin\*.dll;  Excludes: "*d.dll, *.BIN,*.pdb"; Flags: skipifsourcedoesntexist; DestDir: {#DLIB}; Components: opencover  
+Source: {#EXTERNLIBS}\opencv5\x64\vc18\bin\*.dll;  Excludes: "*d.dll, *.BIN,*.pdb"; Flags: skipifsourcedoesntexist; DestDir: {#DLIB}; Components: opencover  
 Source: {#EXTERNLIBS}\ifcpp\bin\*.dll;  Excludes: "*d.dll, *.BIN,*.pdb"; Flags: skipifsourcedoesntexist; DestDir: {#DLIB}; Components: opencover 
 Source: {#EXTERNLIBS}\u3d\bin\*.dll;  Excludes: "*d.dll, *.BIN,*.pdb"; Flags: skipifsourcedoesntexist; DestDir: {#DLIB}; Components: opencover
 Source: c:\Program Files\Point Grey Research\FlyCapture2\bin64\*v110.dll;  Excludes: "*d.dll, *.BIN,*.pdb"; Flags: skipifsourcedoesntexist; DestDir: {#DLIB}; Components: opencover
