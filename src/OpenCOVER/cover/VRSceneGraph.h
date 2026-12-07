@@ -232,6 +232,18 @@ public:
         return m_objectsRoot;
     }
 
+    /**
+     * Returns a reference to the auxiliary root node, a group node with the
+     * same transformation as the `objectsRoot`, but for temporary and
+     * auxiliary objects that are not part of the objects scene. This prevents
+     * them from being saved into a scene file alongside the actual content,
+     * while still using the object coordinate system.
+     */
+    osg::Group *auxRoot()
+    {
+        return m_auxRoot;
+    }
+
     osg::ref_ptr<osg::Node> getHandSphere()
     {
         return m_handSphere;
@@ -304,6 +316,7 @@ private:
 
     osg::StateSet *m_rootStateSet, *m_objectsStateSet;
     osg::ClipNode *m_objectsRoot;
+    osg::Group *m_auxRoot;
 
     float m_floorHeight;
     WireframeMode m_wireframe;

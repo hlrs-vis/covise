@@ -166,9 +166,15 @@ std::ostream &coVRPluginSupport::notify(Notify::NotificationLevel level, const c
 osg::ClipNode *coVRPluginSupport::getObjectsRoot() const
 {
     START("coVRPluginSupport::getObjectsRoot");
-    return (VRSceneGraph::instance()->objectsRoot());
-    return NULL;
+    return VRSceneGraph::instance()->objectsRoot();
 }
+
+osg::Group *coVRPluginSupport::getAuxRoot() const
+{
+    START("coVRPluginSupport::getAuxRoot");
+    return VRSceneGraph::instance()->auxRoot();
+}
+
 
 osg::Group *coVRPluginSupport::getScene() const
 {

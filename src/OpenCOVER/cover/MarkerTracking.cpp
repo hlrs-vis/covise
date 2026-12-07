@@ -957,9 +957,9 @@ void MarkerTrackingMarker::tabletEvent(coTUIElement *tUIItem)
     else if (tUIItem == displayQuad)
     {
         if (displayQuad->getState())
-            cover->getObjectsRoot()->addChild(markerQuad.get());
+            cover->getAuxRoot()->addChild(markerQuad.get());
         else
-            cover->getObjectsRoot()->removeChild(markerQuad.get());
+            cover->getAuxRoot()->removeChild(markerQuad.get());
     }
     else if (tUIItem == calibrate)
     {

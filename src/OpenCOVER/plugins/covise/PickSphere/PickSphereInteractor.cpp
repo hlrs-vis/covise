@@ -279,7 +279,7 @@ PickSphereInteractor::highlightSphere(int index)
         mat.setTrans(osg::Vec3(x[0], x[1], x[2]));
         highlight->setMatrix(mat);
 
-        VRSceneGraph::instance()->objectsRoot()->addChild(highlight.get());
+        VRSceneGraph::instance()->auxRoot()->addChild(highlight.get());
     }
 }
 

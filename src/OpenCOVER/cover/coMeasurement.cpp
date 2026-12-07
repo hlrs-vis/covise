@@ -28,7 +28,7 @@ coMeasurement::coMeasurement()
     measureUnit_ = covise::coCoviseConfig::getEntry("unit", "COVER.Measure", "");
 
     measureGroup_ = new osg::Group();
-    VRSceneGraph::instance()->objectsRoot()->addChild(measureGroup_.get());
+    VRSceneGraph::instance()->auxRoot()->addChild(measureGroup_.get());
     measureGroup_->setNodeMask(measureGroup_->getNodeMask() & ~Isect::Visible & ~Isect::Intersection & ~Isect::Pick);
 
     // lines
@@ -70,7 +70,7 @@ coMeasurement::coMeasurement()
 
 coMeasurement::~coMeasurement()
 {
-    VRSceneGraph::instance()->objectsRoot()->removeChild(measureGroup_.get());
+    VRSceneGraph::instance()->auxRoot()->removeChild(measureGroup_.get());
     delete measureLabel_;
     delete measureOrthoLabel_;
 }

@@ -35,7 +35,7 @@ TeleportNavigationProvider::TeleportNavigationProvider()
     triggerMouse.setGroup(vrui::coInteraction::GroupNavigation);
 
     switchTarget = new osg::Switch;
-    cover->getObjectsRoot()->addChild(switchTarget);
+    cover->getAuxRoot()->addChild(switchTarget);
 
     switchTrajectory = new osg::Switch;
     cover->getScene()->addChild(switchTrajectory);

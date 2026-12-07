@@ -356,7 +356,15 @@ VRSceneGraph::~VRSceneGraph()
     while (m_objectsRoot->getNumChildren() > 0)
     {
         int n = m_objectsRoot->getNumChildren();
-        osg::ref_ptr<osg::Node> thisNode = m_objectsRoot->getChild(n-1);
+        osg::ref_ptr<osg::Node> thisNode = m_objectsRoot->getChild(n - 1);
+        while (thisNode && thisNode->getNumParents() > 0)
+            thisNode->getParent(0)->removeChild(thisNode.get());
+    }
+
+    while (m_auxRoot->getNumChildren() > 0)
+    {
+        int n = m_auxRoot->getNumChildren();
+        osg::ref_ptr<osg::Node> thisNode = m_auxRoot->getChild(n - 1);
         while (thisNode && thisNode->getNumParents() > 0)
             thisNode->getParent(0)->removeChild(thisNode.get());
     }
@@ -502,11 +510,15 @@ void VRSceneGraph::initSceneGraph()
     m_objectsScene->addChild(m_objectsTransform);
 
     // root node for all objects
-    osg::ClipNode *clipNode = new osg::ClipNode();
-    m_objectsRoot = clipNode;
+    m_objectsRoot = new osg::ClipNode();
     m_objectsRoot->setName("OBJECTS_ROOT");
 
+    // auxiliary node for all helper objects in the same coordinate system as m_objectsRoot
+    m_auxRoot = new osg::Group();
+    m_auxRoot->setName("AUX_ROOT");
+
     m_scaleTransform->addChild(m_objectsRoot);
+    m_scaleTransform->addChild(m_auxRoot);
 
     osg::StateSet *ss = m_menuGroupNode->getOrCreateStateSet();
     for (int i = 0; i < cover->getNumClipPlanes(); i++)

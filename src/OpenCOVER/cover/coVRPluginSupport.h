@@ -258,6 +258,9 @@ public:
     //! get the group node for all COVISE and model geometry
     osg::ClipNode *getObjectsRoot() const;
 
+    //! get the group node for auxiliary objects, same transform as getObjectsRoot
+    osg::Group *getAuxRoot() const;
+
     //! get the MatrixTransform node of the hand
     // (in VRSceneGraph handTransform)
     osg::MatrixTransform *getPointer() const;

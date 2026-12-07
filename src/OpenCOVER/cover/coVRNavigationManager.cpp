@@ -3299,9 +3299,9 @@ void coVRNavigationManager::setRotationPointVisible(bool visible)
     //fprintf(stderr, "coVRNavigationManager::setRotationPointVisibl %d\n", visible);
     rotationPointVisible = visible;
     if (rotationPointVisible)
-        VRSceneGraph::instance()->objectsRoot()->addChild(rotPoint);
+        VRSceneGraph::instance()->auxRoot()->addChild(rotPoint);
     else
-        VRSceneGraph::instance()->objectsRoot()->removeChild(rotPoint);
+        VRSceneGraph::instance()->auxRoot()->removeChild(rotPoint);
 }
 
 void coVRNavigationManager::setRotationAxis(float x, float y, float z)
