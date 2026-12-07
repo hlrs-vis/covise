@@ -21,6 +21,7 @@ FIND_PATH(OSC_INCLUDE_DIR "osc/OscTypes.h"
   /opt/local/include # DarwinPorts
   /opt/csw/include # Blastwave
   /opt/include
+  PATH_SUFFIXES oscpack
   DOC "OSC - Headers"
 )
 

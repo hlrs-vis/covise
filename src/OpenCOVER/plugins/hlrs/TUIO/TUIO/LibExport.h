@@ -28,6 +28,12 @@
 	#else
 		#define LIBDECL __declspec(dllimport)
 	#endif
+#elif defined(__GNUC__)
+	#ifdef LIB_EXPORT
+        #define LIBDECL __attribute__((visibility("default")))
+	#else
+		#define LIBDECL
+	#endif
 #else
 	#define LIBDECL
 #endif
