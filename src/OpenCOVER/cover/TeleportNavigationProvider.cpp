@@ -126,7 +126,8 @@ osg::Matrix computeNewObjectsTransform(const osg::Matrix &targetTransform, bool 
 
 bool TeleportNavigationProvider::update()
 {
-    if (!isEnabled()) {
+    if (!isEnabled())
+    {
         setVisible(false);
         return false;
     }
@@ -142,7 +143,6 @@ bool TeleportNavigationProvider::update()
 
     if (!hasTarget)
         return true;
-
 
     // Adjust turn angle based on the mouse wheel
     turn_angle += triggerWheel.getWheelCount() * M_PI / 8;
@@ -225,12 +225,9 @@ bool TeleportNavigationProvider::buildTrajectory()
     osg::Quat rotation, so;
     objectsRootTransform.decompose(translation, rotation, scale, so);
 
-
     /// Generate trajectory curve
-    float pointDistance = 100.f;
-    float dt = pointDistance / speed;
-    auto hand =  cover->getPointerMat();
-    osg::Vec3 dir = /* rotation * */ (hand.getRotate() * osg::Vec3(0, speed, 0));
+    auto hand = cover->getPointerMat();
+    osg::Vec3 velocity = hand.getRotate() * osg::Vec3(0, speed, 0);
     osg::Vec3 pos = hand.getTrans(); // * objectsRootTransform;
 
     osg::ref_ptr<osg::Vec3Array> verts = new osg::Vec3Array();
@@ -238,12 +235,15 @@ bool TeleportNavigationProvider::buildTrajectory()
 
     bool hit = false;
 
-    for (int i = 0; i < 100; i++) {
-        osg::Vec3 end = pos + dir * dt;
-        verts->push_back(pos);
-        verts->push_back(end);
-        colors->push_back(LINE_COLOR);
-        colors->push_back(LINE_COLOR);
+    float pointDistance = 250.f;
+
+    for (int i = 0; i < 25; i++)
+    {
+        // "delta time" for the "simulation"
+        float dt = pointDistance / speed;
+
+        // Compute where the ray goes
+        osg::Vec3 end = pos + velocity * dt;
 
         // Do the ray cast
         osg::ref_ptr<osgUtil::IntersectorGroup> igroup = new osgUtil::IntersectorGroup;
@@ -254,22 +254,38 @@ bool TeleportNavigationProvider::buildTrajectory()
         visitor.setTraversalMask(Isect::Walk);
         VRSceneGraph::instance()->getTransform()->accept(visitor);
 
-        if (intersector->containsIntersections()) {
+        if (intersector->containsIntersections())
+        {
             // auto normal = intersector->getFirstIntersection().getWorldIntersectNormal();
             worldPosition = intersector->getFirstIntersection().getWorldIntersectPoint();
+            end = worldPosition; // do not draw line through hit surface
             hit = true;
+        }
+
+        verts->push_back(pos);
+        verts->push_back(end);
+        colors->push_back(LINE_COLOR);
+        colors->push_back(LINE_COLOR);
+
+        if (hit)
+        {
             break;
         }
 
         pos = end;
-        dir = dir + osg::Vec3(0, 0, -981.0) * dt; // gravity
+
+        // add gravity
+        velocity = velocity + osg::Vec3(0, 0, -981.0) * dt;
+
+        // increase distance for each next segment, the further we are, the less accurate we need to be
+        pointDistance *= 1.1f;
     }
 
-    
     linesGeometry->setVertexArray(verts.get());
     linesGeometry->setColorArray(colors.get(), osg::Array::BIND_PER_VERTEX);
     linesGeometry->setColorBinding(osg::Geometry::BIND_PER_VERTEX);
-    while (linesGeometry->getNumPrimitiveSets() >0) {
+    while (linesGeometry->getNumPrimitiveSets() > 0)
+    {
         linesGeometry->removePrimitiveSet(0);
     }
     linesGeometry->addPrimitiveSet(new osg::DrawArrays(GL_LINES, 0, verts->size()));
@@ -297,9 +313,12 @@ bool TeleportNavigationProvider::buildTrajectory()
 
 void TeleportNavigationProvider::setVisible(bool visible)
 {
-    if (visible) {
+    if (visible)
+    {
         switchTrajectory->setAllChildrenOn();
-    } else {
+    }
+    else
+    {
         switchTrajectory->setAllChildrenOff();
         switchTarget->setAllChildrenOff();
     }
