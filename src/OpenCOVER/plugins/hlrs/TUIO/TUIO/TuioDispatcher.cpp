@@ -31,9 +31,9 @@ TuioDispatcher::TuioDispatcher() {
 	pthread_mutex_init(&objectMutex,NULL);	
 	pthread_mutex_init(&blobMutex,NULL);	
 #else
-	cursorMutex = CreateMutex(NULL,FALSE,"cursorMutex");
-	objectMutex = CreateMutex(NULL,FALSE,"objectMutex");
-	blobMutex = CreateMutex(NULL,FALSE,"blobMutex");
+	cursorMutex = CreateMutexA(NULL,FALSE,"cursorMutex");
+	objectMutex = CreateMutexA(NULL,FALSE,"objectMutex");
+	blobMutex = CreateMutexA(NULL,FALSE,"blobMutex");
 #endif	
 }
 

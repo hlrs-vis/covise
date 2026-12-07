@@ -30,6 +30,9 @@ set(TUIO_SOURCES
 add_covise_library(CoverTUIO SHARED ${TUIO_HEADERS} ${TUIO_SOURCES})
 target_link_libraries(CoverTUIO coOpenCOVER ${OPENSCENEGRAPH_LIBRARIES} ${CMAKE_THREAD_LIBS_INIT} ${OSC_LIBRARIES})
 target_include_directories(CoverTUIO PUBLIC ${OSC_INCLUDE_DIRS})
+if(WIN32)
+  target_link_libraries(CoverTUIO winmm)
+endif()
 target_compile_definitions(CoverTUIO PRIVATE LIB_EXPORT)
 covise_install_target(CoverTUIO)
 
