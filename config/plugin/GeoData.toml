@@ -73,6 +73,10 @@ lodPath = "/mnt/medium/geodata/Schweiz/lod/unzipped/lod2.ive"
 name = "Rulantica"
 terrainPath = "/data/MackResearch/Europa-Park-Twin/Rulantica/Production_1/Production_1.osgb"
 
+[[regions]]
+name = "Baden-Württemberg DOM"
+terrainPath = "/mnt/medium2/rawgeodata/BW_2026/vpb_DOM1_DOP20_l14/vpb_DOM1_DOP20.ive"
+
 
 [[datasets]]
 name = "New building"
