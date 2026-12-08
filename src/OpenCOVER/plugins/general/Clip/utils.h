@@ -55,4 +55,9 @@ namespace visitor
         const std::string &m_name;
     };
 }
+
+namespace shader
+{
+    osg::ref_ptr<osg::Shader> loadClipShader(const std::string &filename, osg::Shader::Type type);
+}
 }

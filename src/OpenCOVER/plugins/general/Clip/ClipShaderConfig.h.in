@@ -1,0 +1,34 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace clip_shaders
+{
+// Relative directory inside build/install/COVISE data roots
+inline constexpr const char* kShaderRelDir = "@CLIP_SHADER_REL_DIR@";
+
+// Semicolon-separated list of shader paths relative to source/data root
+inline constexpr const char* kShaderRelListRaw = "@CLIP_SHADER_REL_LIST@";
+
+inline std::vector<std::string> getShaderRelativePaths()
+{
+    std::vector<std::string> result;
+    std::string raw(kShaderRelListRaw);
+    size_t start = 0;
+    while (start < raw.size())
+    {
+        size_t end = raw.find(';', start);
+        if (end == std::string::npos)
+        {
+            end = raw.size();
+        }
+        if (end > start)
+        {
+            result.emplace_back(raw.substr(start, end - start));
+        }
+        start = end + 1;
+    }
+    return result;
+}
+} // namespace clip_shaders

@@ -32,6 +32,7 @@
 using namespace opencover;
 using namespace clip;
 using namespace clip::visitor;
+using namespace clip::shader;
 
 namespace
 {
@@ -42,108 +43,6 @@ static std::string nextBoxName()
     return CLIP_BOX_PREFIX + std::to_string(counter++);
 }
 }
-
-// ---------------------------------------------------------------------------
-// the clip shader (GLSL 150). Attached to every geode of a clipped target it:
-//   - passes the vertex's ObjectsRoot-space position (computed with the
-//     per-geode `clipWorldMatrix` uniform, which is what makes the boxes work
-//     in the same space as the objects) and its normal,
-//   - tests the world position of every fragment against all clip boxes and
-//     discards the fragments that fall inside any box.
-//
-// Because the fragment shader takes over the fixed-function pipeline it also
-// reproduces the target's own look: material (or vertex color) times an
-// optional base texture, lit by the scene headlight (ambient + Lambert).
-// The fixed-function attributes OSG always provides (osg_Vertex, osg_Normal,
-// osg_Color, osg_TexCoord0) are safe to declare: OSG binds missing geometry
-// attributes to constant defaults (normal = (0,0,0), color = (1,1,1,0),
-// texcoord = (0,0)), which is exactly what the `clipHasNormal` /
-// `clipHasVertexColor` / `clipHasTexture` guards are for.
-// ---------------------------------------------------------------------------
-// LEGACY GLSL (NO #version directive) - REQUIRED in this OSG 3.6.5 build.
-// That build was compiled with OSG_GL_FIXED_FUNCTION_AVAILABLE=ON, which means:
-//   * State sets _useModelViewAndProjectionUniforms = false, so the
-//     osg_ModelViewMatrix / osg_ProjectionMatrix / osg_ModelViewProjectionMatrix
-//     uniforms are NEVER applied (RenderLeaf only applies them when the flag is
-//     true). Using them leaves them all-zero and projects every vertex to the
-//     origin.
-//   * State sets _useVertexAttributeAliasing = false, so OSG feeds the standard
-//     fixed-function client arrays, i.e. the BUILT-IN gl_Vertex / gl_Normal /
-//     gl_Color / gl_MultiTexCoord0 attributes (NOT the osg_* aliases).
-//   * A "#version 150" (>= 140) program has the pre-140 built-ins removed
-//     (gl_ModelViewProjectionMatrix, gl_Vertex, gl_MultiTexCoord0, ...), so it
-//     CANNOT use the fixed-function matrices and FAILS to compile (error C7616);
-//     OSG then silently falls back to no program -> nothing gets cut.
-// The only configuration that both compiles AND receives real matrix + vertex
-// data in this build is legacy GLSL: built-in attributes +
-// gl_ModelViewProjectionMatrix; both requirements hold for the shaders below.
-const char *CLIP_VERTEX_SHADER =
-    "uniform mat4 clipWorldMatrix;\n"
-    "varying vec4 clipRootPos;\n"
-    "varying vec3 clipNormal;\n"
-    "varying vec4 clipColor;\n"
-    "varying vec2 clipTexCoord;\n"
-    "void main()\n"
-    "{\n"
-    "    clipRootPos = clipWorldMatrix * gl_Vertex;\n"
-    "    // proper normal transform (inverse transpose), safe for scaled targets\n"
-    "    clipNormal = transpose(inverse(mat3(clipWorldMatrix))) * gl_Normal;\n"
-    "    clipColor = gl_Color;\n"
-    "    clipTexCoord = gl_MultiTexCoord0.xy;\n"
-    "    // gl_ModelViewProjectionMatrix is the fixed-function built-in (object ->\n"
-    "    // clip). Positioning uses the *local* vertex; clipRootPos (which has\n"
-    "    // clipWorldMatrix applied) is only for the box test in the fragment shader.\n"
-    "    gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex;\n"
-    "}\n";
-
-// Legacy GLSL fragment shader (see CLIP_VERTEX_SHADER for why legacy is required).
-// NOTE the box loop: the upper bound must be a *constant* (16) so the loop index
-// is a valid constant-index-expression for the uniform array access clipBoxMin[i]
-// (GLSL well-formed-loop rule). clipBoxCount is enforced with an early break.
-const char *CLIP_FRAGMENT_SHADER =
-    "uniform int clipBoxCount;\n"
-    "uniform vec3 clipBoxMin[16];\n"
-    "uniform vec3 clipBoxMax[16];\n"
-    "uniform vec4 clipLightPos;\n"
-    "uniform vec3 clipLightDiffuse;\n"
-    "uniform vec3 clipLightAmbient;\n"
-    "uniform vec3 clipMatDiffuse;\n"
-    "uniform vec3 clipMatAmbient;\n"
-    "uniform int clipHasTexture;\n"
-    "uniform int clipHasNormal;\n"
-    "uniform int clipHasVertexColor;\n"
-    "uniform sampler2D clipBaseTexture;\n"
-    "varying vec4 clipRootPos;\n"
-    "varying vec3 clipNormal;\n"
-    "varying vec4 clipColor;\n"
-    "varying vec2 clipTexCoord;\n"
-    "void main()\n"
-"{\n"
-"    // ---- the cut: discard fragments inside any clip box ----\n"
-"    int inBox = 0;\n"
-"    for (int i = 0; i < 16; ++i)\n"
-"    {\n"
-"        if (i >= clipBoxCount)\n"
-"            break;\n"
-"        if (clipRootPos.x > clipBoxMin[i].x && clipRootPos.x < clipBoxMax[i].x &&\n"
-"            clipRootPos.y > clipBoxMin[i].y && clipRootPos.y < clipBoxMax[i].y &&\n"
-"            clipRootPos.z > clipBoxMin[i].z && clipRootPos.z < clipBoxMax[i].z)\n"
-"            inBox = 1;\n"
-"    }\n"
-"    if (inBox == 1)\n"
-"        discard;\n"
-    "    // ---- reproduce the target's own look. COVER renders scene models with\n"
-    "    // fixed-function UNLIT (it never enables GL_LIGHTING on model nodes; the\n"
-    "    // headlight only affects explicitly-lit UI). Measured pixel-identical for\n"
-    "    // photogrammetry tiles: color == vertexColor * texture. An NdotL term here\n"
-    "    // would *dim* the tiles (e.g. x0.61 for normal-less geometry with the\n"
-    "    // fallback normal) and read as washed-out grey. Render flat.\n"
-    "    vec4 tcol = vec4(1.0);\n"
-    "    if (clipHasTexture == 1)\n"
-    "        tcol = texture2D(clipBaseTexture, clipTexCoord);\n"
-    "    vec3 vc = (clipHasVertexColor == 1) ? clipColor.rgb : vec3(1.0);\n"
-    "    gl_FragColor = vec4(vc * tcol.rgb, 1.0);\n"
-    "}\n";
 
 // ---------------------------------------------------------------------------
 // plugin implementation
@@ -480,10 +379,9 @@ void ClipPlugin::applyClipToGeode(osg::Geode *geode)
     if (!m_program)
     {
         m_program = new osg::Program();
-        auto *vs = new osg::Shader(osg::Shader::VERTEX);
-        auto *fs = new osg::Shader(osg::Shader::FRAGMENT);
-        vs->setShaderSource(CLIP_VERTEX_SHADER);
-        fs->setShaderSource(CLIP_FRAGMENT_SHADER);
+        auto vs = loadClipShader("clip.vert", osg::Shader::VERTEX);
+        auto fs = loadClipShader("clip.frag", osg::Shader::FRAGMENT);
+        
         m_program->addShader(vs);
         m_program->addShader(fs);
 
