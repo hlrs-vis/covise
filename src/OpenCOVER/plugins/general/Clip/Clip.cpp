@@ -31,6 +31,7 @@
 
 using namespace opencover;
 using namespace clip;
+using namespace clip::visitor;
 
 namespace
 {
@@ -41,64 +42,6 @@ static std::string nextBoxName()
     return CLIP_BOX_PREFIX + std::to_string(counter++);
 }
 }
-
-// ---------------------------------------------------------------------------
-// scene-graph visitors (file scope: used by the ClipPlugin methods too)
-// ---------------------------------------------------------------------------
-
-// collect all geodes in a subtree
-class GeodeAllVisitor : public osg::NodeVisitor
-{
-public:
-    explicit GeodeAllVisitor(std::vector<osg::Geode *> &result)
-        : osg::NodeVisitor(TRAVERSE_ALL_CHILDREN)
-        , m_result(result)
-    {
-    }
-
-    void apply(osg::Geode &geode) override { m_result.push_back(&geode); }
-
-    void apply(osg::Node &n) override
-    {
-        // never collect our own box nodes
-        if (n.getName().find(CLIP_BOX_PREFIX) == 0)
-            return;
-        traverse(n);
-    }
-
-private:
-    std::vector<osg::Geode *> &m_result;
-};
-
-// find the first node carrying an exact name inside a subtree
-class NameSearchVisitor : public osg::NodeVisitor
-{
-public:
-    explicit NameSearchVisitor(const std::string &name)
-        : osg::NodeVisitor(TRAVERSE_ALL_CHILDREN)
-        , m_name(name)
-    {
-    }
-
-    osg::Node *node = nullptr;
-
-    void apply(osg::Node &n) override
-    {
-        if (node)
-            return;
-        if (n.getName().find(CLIP_BOX_PREFIX) == 0)
-            return;
-        if (n.getName() == m_name)
-        {
-            node = &n;
-            return;
-        }
-        traverse(n);
-    }
-
-private:
-    const std::string &m_name;
-};
 
 // ---------------------------------------------------------------------------
 // the clip shader (GLSL 150). Attached to every geode of a clipped target it:
