@@ -69,7 +69,7 @@ void ClipBoxNode::worldAABB(osg::Node *haltAt, osg::Vec3 &min, osg::Vec3 &max) c
         min = max = osg::Vec3(0.0f, 0.0f, 0.0f);
         return;
     }
-    const osg::Matrix m = localToWorldBelowRoot(paths.front());
+    const osg::Matrix m = clip::localToWorldBelowRoot(paths.front());
     min.set(FLT_MAX, FLT_MAX, FLT_MAX);
     max.set(-FLT_MAX, -FLT_MAX, -FLT_MAX);
     for (int i = 0; i < 8; ++i)
