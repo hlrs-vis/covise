@@ -1,6 +1,5 @@
 #pragma once
 #include <osg/MatrixTransform>
-#include "ClipShared.h"
 
 namespace clip
 {
@@ -33,14 +32,7 @@ namespace visitor
         }
 
         void apply(osg::Geode &geode) override { m_result.push_back(&geode); }
-
-        void apply(osg::Node &n) override
-        {
-            // never collect our own box nodes
-            if (n.getName().find(CLIP_BOX_PREFIX) == 0)
-                return;
-            traverse(n);
-        }
+        void apply(osg::Node &n) override;
 
     private:
         std::vector<osg::Geode *> &m_result;
@@ -56,21 +48,8 @@ namespace visitor
         {
         }
 
+        void apply(osg::Node &n) override;
         osg::Node *node = nullptr;
-
-        void apply(osg::Node &n) override
-        {
-            if (node)
-                return;
-            if (n.getName().find(CLIP_BOX_PREFIX) == 0)
-                return;
-            if (n.getName() == m_name)
-            {
-                node = &n;
-                return;
-            }
-            traverse(n);
-        }
 
     private:
         const std::string &m_name;
