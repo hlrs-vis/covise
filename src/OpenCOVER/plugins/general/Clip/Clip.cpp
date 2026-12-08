@@ -23,7 +23,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
-#include <sstream>
 
 #include "ClipBoxNode.h"
 #include "ClipShared.h"
@@ -31,16 +30,10 @@
 #include "utils.h"
 
 using namespace opencover;
+using namespace clip;
 
 namespace
 {
-// the maximum number of boxes the shader can test at once (fixed uniform
-// array size); boxes beyond that are ignored
-constexpr int CLIP_MAX_BOXES = 16;
-
-// name prefix of the plugin's box nodes, so visitors can find / skip them
-const std::string CLIP_BOX_PREFIX = "ClipBox_";
-
 // unique box node name from a single running counter
 static std::string nextBoxName()
 {
