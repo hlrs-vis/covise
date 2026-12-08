@@ -67,18 +67,6 @@ boxes) can be stored in the plugin's config file and re-applied on (re)load.
 
 #include "ClipShared.h"
 
-namespace opencover
-{
-namespace ui
-{
-class Button;
-class Group;
-class Label;
-class Menu;
-class Slider;
-}
-}
-
 using namespace opencover;
 
 namespace osg
