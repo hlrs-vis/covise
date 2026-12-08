@@ -1,11 +1,14 @@
 SET(HEADERS
   Clip.h
   ClipBoxNode.h
+  ClipShared.h
+  ClipUIManager.h
   utils.h
 )
 SET(SOURCES
   Clip.cpp
   ClipBoxNode.cpp
+  ClipUIManager.cpp
   utils.cpp
 )
 cover_add_plugin(Clip)

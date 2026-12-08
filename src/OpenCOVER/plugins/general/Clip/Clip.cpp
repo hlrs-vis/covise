@@ -3,12 +3,6 @@
 #include <cover/coVRPluginSupport.h>
 #include <cover/coVRConfig.h>
 #include <cover/coVRLighting.h>
-#include <cover/ui/Button.h>
-#include <cover/ui/Group.h>
-#include <cover/ui/Label.h>
-#include <cover/ui/Menu.h>
-#include <cover/ui/Slider.h>
-#include <cover/ui/View.h>
 
 #include <osg/Geode>
 #include <osg/Geometry>
@@ -32,6 +26,8 @@
 #include <sstream>
 
 #include "ClipBoxNode.h"
+#include "ClipShared.h"
+#include "ClipUIManager.h"
 #include "utils.h"
 
 using namespace opencover;
@@ -41,8 +37,6 @@ namespace
 // the maximum number of boxes the shader can test at once (fixed uniform
 // array size); boxes beyond that are ignored
 constexpr int CLIP_MAX_BOXES = 16;
-// default size (width, height, depth) of a manually placed box, in scene units
-constexpr float CLIP_DEFAULT_SIZE[3] = {10.0f, 2.0f, 10.0f};
 
 // name prefix of the plugin's box nodes, so visitors can find / skip them
 const std::string CLIP_BOX_PREFIX = "ClipBox_";
@@ -232,139 +226,55 @@ ClipPlugin::~ClipPlugin()
 bool ClipPlugin::init()
 {
     std::fprintf(stderr, "CLIP: plugin loaded (v2: shader box cutting)\n");
+    coVRSelectionManager::instance()->addListener(this);
 
-    m_menu = new ui::Menu("ClipMenu", this);
-    m_menu->setText("Clip objects");
-
-    m_group = new ui::Group(m_menu, "ClipObjects");
-    m_group->setText("Cut holes with boxes");
-
-    m_targetBtn = new ui::Button(m_group, "PickTarget");
-    m_targetBtn->setText("Pick target (e.g. terrain)");
-    m_targetBtn->setCallback([this](bool state) {
-        if (state)
-            setMode(Mode::PickTarget);
-        else if (m_mode == Mode::PickTarget)
-            setMode(Mode::None);
-    });
-
-    m_boxBtn = new ui::Button(m_group, "BoxFromObject");
-    m_boxBtn->setText("Box from picked object");
-    m_boxBtn->setCallback([this](bool state) {
-        if (state)
-            setMode(Mode::BoxFromObject);
-        else if (m_mode == Mode::BoxFromObject)
-            setMode(Mode::None);
-    });
-
-    // toggle: while enabled, every click on an object drops a box at the
-    // hit point (bottom-anchored). Untoggle when done. Works in VR and on
-    // the tablet - each trigger press is one box.
-    m_addBoxBtn = new ui::Button(m_group, "AddBox");
-    m_addBoxBtn->setText("Add box at hit point (toggle)");
-    m_addBoxBtn->setCallback([this](bool state) {
-        if (state)
-            setMode(Mode::AddBoxAtHit);
-        else if (m_mode == Mode::AddBoxAtHit)
-            setMode(Mode::None);
-    });
-
-    m_removeBoxBtn = new ui::Button(m_group, "RemoveLastBox");
-    m_removeBoxBtn->setText("Remove last box");
-    m_removeBoxBtn->setCallback([this](bool) {
-        removeLastBox();
-    });
-
-    m_showBoxesBtn = new ui::Button(m_group, "ShowBoxes");
-    m_showBoxesBtn->setText("Show box ghosts");
-    m_showBoxesBtn->setState(m_showBoxes);
-    m_showBoxesBtn->setCallback([this](bool state) {
-        if (state != m_showBoxes)
-            setBoxesVisible(state);
-    });
-
-    m_clearBtn = new ui::Button(m_group, "Clear");
-    m_clearBtn->setText("Clear all");
-    m_clearBtn->setCallback([this](bool) {
-        clearAll();
-    });
-
-    // resize box: the sliders track the clip box currently selected with the
-    // Selection plugin (the ghosts are pickable even when hidden). Select a
-    // box and drag a slider - the box is resized around its center and the
-    // cut follows on the next frame. Sliders (unlike EditFields) work in the
-    // VR and tablet UIs, which have no keyboard; the upper bound expands
-    // automatically when a bigger box is selected or resized.
-    m_boxSizeLabel = new ui::Label(m_group, "BoxSizeLabel");
-    m_boxSizeLabel->setText("Box size (select a box)  X  Y  Z");
-    auto makeSizeSlider = [this](const char *name, int axis) {
-        auto *s = new ui::Slider(m_group, name);
-        s->setBounds(0.0, 256.0);
-        s->setValue(0.0);
-        s->setCallback([this, axis](double value, bool) {
-            if (m_boxSizeUpdating || !m_boxSizeUiBox)
-                return;
-            if (value <= 0.0)
-                value = 1e-3; // keep the box non-degenerate
-            osg::Vec3 s(m_boxSizeX->value(), m_boxSizeY->value(), m_boxSizeZ->value());
-            switch (axis)
-            {
-            case 0:
-                s.x() = static_cast<float>(value);
-                break;
-            case 1:
-                s.y() = static_cast<float>(value);
-                break;
-            default:
-                s.z() = static_cast<float>(value);
-                break;
-            }
-            setBoxSize(m_boxSizeUiBox, s);
-            m_manual = true;
-        });
-        return s;
-    };
-    m_boxSizeX = makeSizeSlider("BoxSizeX", 0);
-    m_boxSizeY = makeSizeSlider("BoxSizeY", 1);
-    m_boxSizeZ = makeSizeSlider("BoxSizeZ", 2);
-
-    m_statusLabel = new ui::Label(m_group, "Status");
-    m_statusLabel->setText("Targets: (none) | Boxes: 0");
-
-    auto *loadSetupBtn = new ui::Button(m_group, "LoadSetup");
-    loadSetupBtn->setText("Apply setup from config");
-    loadSetupBtn->setCallback([this](bool) {
-        loadSetup();
-    });
-
+    // config bindings first: initUI() reads the configured values
     m_cfgTargets = configStringArray("Setup", "targets", {}, config::Flag::PerModel);
-    m_cfgTargets->setUpdater([this]() {
-        loadSetup();
-    });
+    m_cfgTargets->setUpdater([this]()
+        { loadSetup(); });
     // boxes are defined as "minX,minY,minZ,maxX,maxY,maxZ" strings; they need
     // no source object in the scene
     m_cfgBoxes = configStringArray("Setup", "boxes", {}, config::Flag::PerModel);
-    m_cfgBoxes->setUpdater([this]() {
-        loadSetup();
-    });
+    m_cfgBoxes->setUpdater([this]()
+        { loadSetup(); });
     m_cfgShowBoxes = configBool("Setup", "showBoxes", true, config::Flag::PerModel);
     m_showBoxes = m_cfgShowBoxes->value();
-    m_showBoxesBtn->setState(m_showBoxes);
-    m_cfgShowBoxes->setUpdater([this](const bool &v) {
-        setBoxesVisible(v);
-    });
+    m_cfgShowBoxes->setUpdater([this](const bool &v)
+        { setBoxesVisible(v); });
 
-    coVRSelectionManager::instance()->addListener(this);
-
+    initUI();
     loadSetup();
 
     return true;
+}
+
+void ClipPlugin::initUI()
+{
+    // all UI logic lives in ClipUIManager; it only reports user actions
+    // back here through these callbacks (and the box size slider drag)
+    auto cbs = ClipUIManager::Callbacks(
+        [this](ClipMode m, bool on)
+        {
+            // the mode buttons auto-toggle on press; activate on toggle-on,
+            // and on toggle-off drop back to none only when it was this mode
+            if (on || m_mode == m)
+                setMode(on ? m : ClipMode::None);
+        },
+        [this](bool) { removeLastBox(); },
+        [this](bool) { clearAll(); },
+        [this](bool) { loadSetup(); },
+        [this](bool visible) { setBoxesVisible(visible); },
+        [this](ClipBoxNode *, const osg::Vec3 &size) { boxSizeDrag(size); });
+    m_ui = std::make_unique<ClipUIManager>(std::move(cbs));
+    m_ui->setBoxesVisible(m_showBoxes);
+    updateUi();
 }
 
 bool ClipPlugin::destroy()
 {
     clearAll();
     coVRSelectionManager::instance()->removeListener(this);
+    m_ui.reset(); // destroy the UI elements before the plugin (their owner) goes
     return true;
 }
 
@@ -566,12 +476,10 @@ void ClipPlugin::geodeWorldAABB(const osg::Geode *geode, osg::Vec3 &min, osg::Ve
 }
 
 
-void ClipPlugin::setMode(Mode m)
+void ClipPlugin::setMode(ClipMode m)
 {
     m_mode = m;
-    m_targetBtn->setState(m_mode == Mode::PickTarget);
-    m_boxBtn->setState(m_mode == Mode::BoxFromObject);
-    m_addBoxBtn->setState(m_mode == Mode::AddBoxAtHit);
+    m_ui->setMode(m);
 }
 
 // ---------------------------------------------------------------------------
@@ -797,7 +705,7 @@ void ClipPlugin::addTarget(const std::string &name)
         osg::Geode *geode = findGeodeForName(name);
         if (!geode)
         {
-            m_statusLabel->setText(("No such object: " + name).c_str());
+            m_ui->setStatusLabel("No such object: " + name);
             return;
         }
         top = topObjectOf(geode);
@@ -818,7 +726,7 @@ void ClipPlugin::addTarget(const std::string &name)
     }
     if (t.geodes.empty())
     {
-        m_statusLabel->setText(("No geodes in: " + name).c_str());
+        m_ui->setStatusLabel("No geodes in: " + name);
         return;
     }
 
@@ -954,11 +862,10 @@ void ClipPlugin::addBoxAABB(const osg::Vec3 &min, const osg::Vec3 &max)
 
 void ClipPlugin::addBoxAt(const osg::Vec3 &point)
 {
-    const osg::Vec3 size(CLIP_DEFAULT_SIZE[0], CLIP_DEFAULT_SIZE[1], CLIP_DEFAULT_SIZE[2]);
+    const osg::Vec3 size(clip::DEFAULT_BOX_SIZE[0], clip::DEFAULT_BOX_SIZE[1], clip::DEFAULT_BOX_SIZE[2]);
     // bottom-anchored: the point is the box's lower corner
     addBoxAABB(point, point + size);
 }
-
 
 void ClipPlugin::removeLastBox()
 {
@@ -1026,24 +933,10 @@ void ClipPlugin::updateBoxSizeUi(ClipBoxNode *box)
     // a null argument means "track whatever is currently selected"
     if (!box)
         box = selectedBox();
-    if (box != m_boxSizeUiBox)
+    if (!box)
     {
-        // the tracked box changed: refresh the sliders unconditionally
-        m_boxSizeUiBox = box;
-        m_boxSizeUiHasAABB = false;
-    }
-    if (!m_boxSizeX || !box)
-    {
-        if (m_boxSizeX && !box && !m_boxSizeUpdating)
-        {
-            // no box selected: park the sliders at the default box size
-            m_boxSizeUpdating = true;
-            m_boxSizeX->setValue(CLIP_DEFAULT_SIZE[0]);
-            m_boxSizeY->setValue(CLIP_DEFAULT_SIZE[1]);
-            m_boxSizeZ->setValue(CLIP_DEFAULT_SIZE[2]);
-            m_boxSizeUpdating = false;
-        }
-        m_boxSizeUiHasAABB = false;
+        // no box selected: park the sliders at the default box size
+        m_ui->setBoxSizeSliders(osg::Vec3(clip::DEFAULT_BOX_SIZE[0], clip::DEFAULT_BOX_SIZE[1], clip::DEFAULT_BOX_SIZE[2]));
         return;
     }
     osg::Group *root = cover->getObjectsRoot();
@@ -1051,30 +944,26 @@ void ClipPlugin::updateBoxSizeUi(ClipBoxNode *box)
         return;
     // the extent of the box in world space (root space); that is what the
     // cut actually is, so the numbers stay correct while the box (or the
-    // target) is being moved. While the box does not move (and the user is
-    // not dragging), the sliders are left alone.
+    // target) is being moved. Programmatic slider updates never fire the
+    // slider callbacks, so refreshing here is side-effect free.
     osg::Vec3 lo, hi;
     box->worldAABB(root, lo, hi);
-    const osg::Vec3 s = hi - lo;
-    if (m_boxSizeUpdating)
-        return;
-    if (m_boxSizeUiHasAABB && (lo - m_boxSizeUiLo).length2() < 1e-10f && (hi - m_boxSizeUiHi).length2() < 1e-10f)
-        return;
-    m_boxSizeUiLo = lo;
-    m_boxSizeUiHi = hi;
-    m_boxSizeUiHasAABB = true;
-    m_boxSizeUpdating = true;
-    for (int axis = 0; axis < 3; ++axis)
+    m_ui->setBoxSizeSliders(hi - lo);
+}
+
+void ClipPlugin::boxSizeDrag(const osg::Vec3 &size)
+{
+    // the sliders were dragged: the argument is the full X/Y/Z triple read
+    // from the sliders (ClipUIManager), so no per-axis state is needed here
+    ClipBoxNode *box = selectedBox();
+    if (!box)
     {
-        const double size = axis == 0 ? s.x() : (axis == 1 ? s.y() : s.z());
-        ui::Slider *sl = axis == 0 ? m_boxSizeX : (axis == 1 ? m_boxSizeY : m_boxSizeZ);
-        // widen the slider's range if the box is (or becomes) bigger than
-        // its current upper bound, so the value is never clamped out of sight
-        if (size > sl->max())
-            sl->setBounds(0.0, std::ceil(std::max(2.0 * size, 256.0)));
-        sl->setValue(size);
+        // nothing selected yet: park the sliders back at the default size
+        m_ui->setBoxSizeSliders(osg::Vec3(clip::DEFAULT_BOX_SIZE[0], clip::DEFAULT_BOX_SIZE[1], clip::DEFAULT_BOX_SIZE[2]));
+        return;
     }
-    m_boxSizeUpdating = false;
+    setBoxSize(box, size);
+    m_manual = true;
 }
 
 bool ClipPlugin::parseBoxString(const std::string &s, osg::Vec3 &lo, osg::Vec3 &hi)
@@ -1193,8 +1082,8 @@ void ClipPlugin::setBoxesVisible(bool visible)
     if (m_showBoxes == visible)
         return;
     m_showBoxes = visible;
-    if (m_showBoxesBtn)
-        m_showBoxesBtn->setState(visible);
+    if (m_ui)
+        m_ui->setBoxesVisible(visible);
     if (m_cfgShowBoxes)
         *m_cfgShowBoxes = visible;
     for (const auto &box : m_boxes)
@@ -1220,9 +1109,7 @@ void ClipPlugin::clearAll()
     for (const auto &n : names)
         removeTarget(n);
     m_manual = false;
-    m_boxSizeUiBox = nullptr;
-    m_boxSizeUiHasAABB = false;
-    updateBoxSizeUi();
+    m_ui->setBoxSizeSliders(osg::Vec3(clip::DEFAULT_BOX_SIZE[0], clip::DEFAULT_BOX_SIZE[1], clip::DEFAULT_BOX_SIZE[2]));
     updateUi();
 }
 
@@ -1274,9 +1161,10 @@ void ClipPlugin::preFrame()
             box->setNodeMask(m_showBoxes ? (Isect::Visible | Isect::Pick) : 0);
     }
 
-    // keep the box size fields in sync while the tracked box moves
-    if (m_boxSizeUiBox && m_boxSizeUiBox->getNumParents() > 0)
-        updateBoxSizeUi(m_boxSizeUiBox);
+    // keep the box size sliders in sync while the tracked box moves
+    if (ClipBoxNode *selBox = selectedBox())
+        if (selBox->getNumParents() > 0)
+            updateBoxSizeUi(selBox);
 
     // keep the geode lists of paged targets in sync, then push the uniforms
     reconcileTargets();
@@ -1424,7 +1312,7 @@ void ClipPlugin::syncSetup()
 
 void ClipPlugin::updateUi()
 {
-    if (!m_statusLabel)
+    if (!m_ui)
         return;
 
     std::string text = "Targets: ";
@@ -1436,7 +1324,7 @@ void ClipPlugin::updateUi()
             text += (i ? ", " : "") + m_targets[i].name;
     }
     text += " | Boxes: " + std::to_string(m_boxes.size());
-    m_statusLabel->setText(text);
+    m_ui->setStatusLabel(text);
 }
 
 // ---------------------------------------------------------------------------
@@ -1449,7 +1337,7 @@ bool ClipPlugin::selectionChanged()
     // Selection/Move plugins' selection untouched (boxes are ordinary
     // selectable objects, so the user can also pick them with the Selection
     // plugin and move them with the Move plugin)
-    if (m_mode == Mode::None)
+    if (m_mode == ClipMode::None)
     {
         // highlight the selected box, if any, and track the selection in
         // the box size sliders
@@ -1492,13 +1380,13 @@ bool ClipPlugin::selectionChanged()
 
     switch (m_mode)
     {
-    case Mode::PickTarget:
+    case ClipMode::PickTarget:
         addTarget(name);
         break;
-    case Mode::BoxFromObject:
+    case ClipMode::BoxFromObject:
         boxFromObject(geode, name);
         break;
-    case Mode::AddBoxAtHit:
+    case ClipMode::AddBoxAtHit:
         addBoxAt(cover->getIntersectionHitPointWorld() * cover->getInvBaseMat());
         break;
     default:

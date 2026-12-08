@@ -65,6 +65,8 @@ boxes) can be stored in the plugin's config file and re-applied on (re)load.
 #include <string>
 #include <vector>
 
+#include "ClipShared.h"
+
 namespace opencover
 {
 namespace ui
@@ -85,6 +87,7 @@ class Group;
 }
 
 class ClipBoxNode;
+class ClipUIManager;
 
 class ClipPlugin : public coVRPlugin, public ui::Owner, public coSelectionListener
 {
@@ -106,14 +109,6 @@ public:
     void removeObject(const char *objName, bool replaceFlag) override;
 
 private:
-    enum class Mode
-    {
-        None,
-        PickTarget,
-        BoxFromObject,
-        AddBoxAtHit // toggle: each click drops a box at the hit point
-    };
-
     // a clipped target: its top-level object node + the node that is
     // actually clipped (the whole object or a named sub-node such as a
     // photogrammetry tile) + the geodes the clip shader is applied to
@@ -125,8 +120,10 @@ private:
         std::vector<osg::Geode *> geodes; // live geodes (non-owning)
     };
 
+    void initUI();
+
     // ---- scene-graph helpers (helper-wrapped / paged objects) ----
-    void setMode(Mode m);
+    void setMode(ClipMode m);
 
     // the (top-level) object a node belongs to: the highest ancestor (skipping
     // selection/move helpers) whose parent is the ObjectsRoot; nullptr if none
@@ -173,12 +170,16 @@ private:
     // the currently selected box (first box in the Selection plugin's
     // selection); nullptr if none is selected
     ClipBoxNode *selectedBox() const;
-    // show the `Resize box` fields for `box` (or hide them when null) and
-    // sync the X/Y/Z size values with the box's current world extent
+    // sync the box size X/Y/Z sliders with `box` (or the currently selected
+    // box when null); parks them at the default size when no box is tracked
     void updateBoxSizeUi(ClipBoxNode *box = nullptr);
     // set the box's world extent to the given size, keeping its center fixed
-    // (called from the resize X/Y/Z fields)
+    // (called from the resize X/Y/Z sliders)
     void setBoxSize(ClipBoxNode *box, const osg::Vec3 &size);
+    // the box size sliders were dragged: resize the selected box to the
+    // given world size (center kept fixed); parks the sliders when no box
+    // is selected
+    void boxSizeDrag(const osg::Vec3 &size);
     static bool parseBoxString(const std::string &s, osg::Vec3 &lo, osg::Vec3 &hi);
 
     // ---- clip shader injection ----
@@ -206,7 +207,7 @@ private:
 
     void updateUi();
 
-    Mode m_mode = Mode::None;
+    ClipMode m_mode = ClipMode::None;
     bool m_manual = false; // user interacted -> config no longer auto-applies
 
     std::vector<Target> m_targets;
@@ -250,33 +251,10 @@ private:
     };
     std::map<osg::Geode *, GeodeClipSave> m_geodeClip; // geode -> clip is applied
 
-    ui::Menu *m_menu = nullptr;
-    ui::Group *m_group = nullptr;
-    ui::Button *m_targetBtn = nullptr;
-    ui::Button *m_boxBtn = nullptr;
-    ui::Button *m_addBoxBtn = nullptr;
-    ui::Button *m_removeBoxBtn = nullptr;
-    ui::Button *m_clearBtn = nullptr;
-    ui::Button *m_showBoxesBtn = nullptr;
-    ui::Label *m_statusLabel = nullptr;
-
-    // resize box: numeric world size (X/Y/Z) of the currently selected box,
-    // as draggable sliders (VR, tablet and desktop). The sliders track the
-    // box selected with the Selection plugin; dragging one resizes that box
-    // (center kept fixed). The range expands automatically if the tracked
-    // box is bigger than the slider's current upper bound.
-    ui::Label *m_boxSizeLabel = nullptr;
-    ui::Slider *m_boxSizeX = nullptr;
-    ui::Slider *m_boxSizeY = nullptr;
-    ui::Slider *m_boxSizeZ = nullptr;
-    // the box the sliders currently describe + a re-entrancy guard so
-    // refreshing the sliders does not re-trigger their own callbacks
-    ClipBoxNode *m_boxSizeUiBox = nullptr;
-    bool m_boxSizeUpdating = false;
-    // last world AABB pushed into the sliders: while the tracked box does not
-    // move (and the user is not dragging), the sliders are not overwritten
-    osg::Vec3 m_boxSizeUiLo{0, 0, 0}, m_boxSizeUiHi{0, 0, 0};
-    bool m_boxSizeUiHasAABB = false;
+    // the plugin's whole UI (menu, buttons, status label, box size sliders);
+    // the UI logic lives in ClipUIManager, which reports user actions back
+    // to this class through callbacks
+    std::unique_ptr<ClipUIManager> m_ui;
 
     std::unique_ptr<ConfigStringArray> m_cfgTargets;
     std::unique_ptr<ConfigStringArray> m_cfgBoxes;
