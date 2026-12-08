@@ -2,7 +2,6 @@
 
 #include <cover/coVRPluginSupport.h>
 #include <cover/coVRConfig.h>
-#include <cover/coVRLighting.h>
 
 #include <osg/Geode>
 #include <osg/Geometry>
@@ -359,17 +358,6 @@ osg::Texture *ClipPlugin::geodeTexture(osg::Geode *geode, int &unit)
     return nullptr;
 }
 
-bool ClipPlugin::geodeHasNormal(const osg::Geode *geode)
-{
-    for (unsigned int i = 0; i < geode->getNumDrawables(); ++i)
-    {
-        auto *geom = geode->getDrawable(i)->asGeometry();
-        if (geom && !geom->getNormalArray())
-            return false;
-    }
-    return true;
-}
-
 void ClipPlugin::applyClipToGeode(osg::Geode *geode)
 {
     if (!geode || m_geodeClip.count(geode))
@@ -390,18 +378,11 @@ void ClipPlugin::applyClipToGeode(osg::Geode *geode)
         m_boxMax = new osg::Uniform(osg::Uniform::FLOAT_VEC3, "clipBoxMax", 16);
         m_boxCount = new osg::Uniform(osg::Uniform::INT, "clipBoxCount", 1);
         m_boxCount->setElement(0, 0);
-        m_lightPos = new osg::Uniform("clipLightPos", osg::Vec4(0.0f, -1.0f, 1.0f, 0.0f));
-        m_lightDiffuse = new osg::Uniform("clipLightDiffuse", osg::Vec3(1.0f, 1.0f, 1.0f));
-        m_lightAmbient = new osg::Uniform("clipLightAmbient", osg::Vec3(0.3f, 0.3f, 0.3f));
     }
 
     GeodeClipSave save;
 
     // sample the geode's appearance BEFORE touching its state
-    // (Material has a protected destructor -> heap-allocated default)
-    auto *defaultMat = new osg::Material();
-    save.diffuse = defaultMat->getDiffuse(osg::Material::FRONT);
-    save.ambient = defaultMat->getAmbient(osg::Material::FRONT);
     osg::StateSet *ss = geode->getStateSet();
     // the texture search must run even when the geode has NO state set: many
     // exporters (e.g. osg2/photogrammetry pipelines like Winterhalde_OSG.osgb)
@@ -412,22 +393,11 @@ void ClipPlugin::applyClipToGeode(osg::Geode *geode)
     save.texture = geodeTexture(geode, save.texUnit);
     if (ss)
     {
-        auto *mat = dynamic_cast<osg::Material *>(ss->getAttribute(osg::StateAttribute::MATERIAL));
-        if (mat)
-        {
-            save.diffuse = mat->getDiffuse(osg::Material::FRONT);
-            save.ambient = mat->getAmbient(osg::Material::FRONT);
-        }
-        if (save.texture)
-        {
-            save.hadTextureAttribute = ss->getTextureAttribute(save.texUnit, osg::StateAttribute::TEXTURE) != nullptr;
-            save.wasDrawableTexture = !save.hadTextureAttribute;
-        }
+        save.hadTextureAttribute = ss->getTextureAttribute(save.texUnit, osg::StateAttribute::TEXTURE) != nullptr;
         save.depth = dynamic_cast<osg::Depth *>(ss->getAttribute(osg::StateAttribute::DEPTH));
         save.hadDepth = ss->getMode(GL_DEPTH_TEST) == osg::StateAttribute::ON;
     }
     save.vertexColor = geodeHasVertexColor(geode);
-    save.hasNormal = geodeHasNormal(geode);
 
     ss = geode->getOrCreateStateSet();
 
@@ -463,10 +433,7 @@ void ClipPlugin::applyClipToGeode(osg::Geode *geode)
     // (float). An osg::Matrix (Matrixd) uniform would be applied via
     // glUniformMatrix4dv and fail with GL_INVALID_OPERATION on a float mat4.
     save.worldMatrix = new osg::Uniform("clipWorldMatrix", osg::Matrixf());
-    save.matDiffuse = new osg::Uniform("clipMatDiffuse", osg::Vec3(save.diffuse.x(), save.diffuse.y(), save.diffuse.z()));
-    save.matAmbient = new osg::Uniform("clipMatAmbient", osg::Vec3(save.ambient.x(), save.ambient.y(), save.ambient.z()));
     save.hasTexture = new osg::Uniform("clipHasTexture", save.texture ? 1 : 0);
-    save.hasNormalUniform = new osg::Uniform("clipHasNormal", save.hasNormal ? 1 : 0);
     save.hasVertexColor = new osg::Uniform("clipHasVertexColor", save.vertexColor ? 1 : 0);
     if (save.texture)
         save.texUnitUniform = new osg::Uniform("clipBaseTexture", save.texUnit);
@@ -476,14 +443,8 @@ void ClipPlugin::applyClipToGeode(osg::Geode *geode)
     ss->addUniform(m_boxMin.get());
     ss->addUniform(m_boxMax.get());
     ss->addUniform(m_boxCount.get());
-    ss->addUniform(m_lightPos.get());
-    ss->addUniform(m_lightDiffuse.get());
-    ss->addUniform(m_lightAmbient.get());
     ss->addUniform(save.worldMatrix.get());
-    ss->addUniform(save.matDiffuse.get());
-    ss->addUniform(save.matAmbient.get());
     ss->addUniform(save.hasTexture.get());
-    ss->addUniform(save.hasNormalUniform.get());
     ss->addUniform(save.hasVertexColor.get());
     if (save.texUnitUniform)
         ss->addUniform(save.texUnitUniform.get());
@@ -1061,26 +1022,6 @@ void ClipPlugin::syncClipUniforms()
         }
     }
     m_boxCount->setElement(0, n);
-
-
-
-    // the scene headlight ("Sun"): a directional light
-    {
-        auto *lighting = coVRLighting::instance();
-        if (lighting && lighting->headlight)
-        {
-            osg::Light *l = lighting->headlight->getLight();
-            if (l)
-            {
-                const osg::Vec4 &p = l->getPosition();
-                const osg::Vec4 &d = l->getDiffuse();
-                const osg::Vec4 &a = l->getAmbient();
-                m_lightPos->set(p);
-                m_lightDiffuse->set(osg::Vec3(d.x(), d.y(), d.z()));
-                m_lightAmbient->set(osg::Vec3(a.x(), a.y(), a.z()));
-            }
-        }
-    }
 
     // ---- per-geode uniform: this geode's local-to-root matrix ----
     for (auto &kv : m_geodeClip)

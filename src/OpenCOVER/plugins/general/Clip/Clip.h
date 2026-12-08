@@ -175,13 +175,12 @@ private:
     // geode, or detach it and restore the original state
     void applyClipToGeode(osg::Geode *geode);
     void removeClipFromGeode(osg::Geode *geode);
-    // the material/vertex-color/texture/normal properties of a geode's
+    // the material/vertex-color/texture properties of a geode's
     // drawables, sampled once when the clip is applied
     static bool geodeHasVertexColor(const osg::Geode *geode);
     static osg::Texture *geodeTexture(osg::Geode *geode, int &unit);
-    static bool geodeHasNormal(const osg::Geode *geode);
-    // per-frame: rebuild the shared box arrays and light uniforms from the
-    // current box list / scene lighting, and the per-geode world matrices
+    // per-frame: rebuild the shared box arrays from the current box list,
+    // and the per-geode world matrices
     void syncClipUniforms();
 
     // ---- setup (config) ----
@@ -210,32 +209,22 @@ private:
     osg::ref_ptr<osg::Uniform> m_boxMin;
     osg::ref_ptr<osg::Uniform> m_boxMax;
     osg::ref_ptr<osg::Uniform> m_boxCount;
-    osg::ref_ptr<osg::Uniform> m_lightPos;
-    osg::ref_ptr<osg::Uniform> m_lightDiffuse;
-    osg::ref_ptr<osg::Uniform> m_lightAmbient;
 
     // per-geode state: everything the clip shader overrides is saved here so
     // it can be restored exactly (material, texture, depth, vertex color)
     struct GeodeClipSave
     {
         osg::ref_ptr<osg::Uniform> worldMatrix; // this geode's clipWorldMatrix
-        osg::ref_ptr<osg::Uniform> matDiffuse; // this geode's clipMatDiffuse
-        osg::ref_ptr<osg::Uniform> matAmbient; // this geode's clipMatAmbient
         osg::ref_ptr<osg::Uniform> texUnitUniform; // this geode's clipBaseTexture
         osg::ref_ptr<osg::Uniform> hasTexture; // this geode's clipHasTexture
-        osg::ref_ptr<osg::Uniform> hasNormalUniform; // this geode's clipHasNormal
         osg::ref_ptr<osg::Uniform> hasVertexColor; // this geode's clipHasVertexColor
         osg::ref_ptr<osg::Material> material; // original material (if any)
         osg::ref_ptr<osg::Texture> texture; // original texture at `texUnit` (if any)
         int texUnit = 0;
         bool hadTextureAttribute = false; // texture was bound at the geode level
-        bool wasDrawableTexture = false; // texture was bound on a drawable (not the geode)
         osg::ref_ptr<osg::Depth> depth; // original depth (if any)
         bool hadDepth = false;
-        osg::Vec4 diffuse{1.0f, 1.0f, 1.0f, 1.0f};
-        osg::Vec4 ambient{1.0f, 1.0f, 1.0f, 1.0f};
         bool vertexColor = false;
-        bool hasNormal = true;
     };
     std::map<osg::Geode *, GeodeClipSave> m_geodeClip; // geode -> clip is applied
 

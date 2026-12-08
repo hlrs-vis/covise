@@ -7,6 +7,8 @@
 uniform int clipBoxCount;
 uniform vec3 clipBoxMin[16];
 uniform vec3 clipBoxMax[16];
+uniform int clipHasTexture;
+uniform int clipHasVertexColor;
 uniform sampler2D clipBaseTexture;
 varying vec4 clipRootPos;
 varying vec4 clipColor;

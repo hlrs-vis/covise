@@ -1,19 +1,20 @@
 // ---------------------------------------------------------------------------
-// the clip shader (GLSL 150). Attached to every geode of a clipped target it:
+// the clip shader (legacy GLSL - see the block below for why). Attached to
+// every geode of a clipped target it:
 //   - passes the vertex's ObjectsRoot-space position (computed with the
 //     per-geode `clipWorldMatrix` uniform, which is what makes the boxes work
-//     in the same space as the objects) and its normal,
+//     in the same space as the objects) and its vertex color + texcoord,
 //   - tests the world position of every fragment against all clip boxes and
 //     discards the fragments that fall inside any box.
 //
 // Because the fragment shader takes over the fixed-function pipeline it also
-// reproduces the target's own look: material (or vertex color) times an
-// optional base texture, lit by the scene headlight (ambient + Lambert).
-// The fixed-function attributes OSG always provides (osg_Vertex, osg_Normal,
-// osg_Color, osg_TexCoord0) are safe to declare: OSG binds missing geometry
-// attributes to constant defaults (normal = (0,0,0), color = (1,1,1,0),
-// texcoord = (0,0)), which is exactly what the `clipHasNormal` /
-// `clipHasVertexColor` / `clipHasTexture` guards are for.
+// reproduces the target's own look, UNLIT exactly as COVER renders scene
+// models: (optional vertex color) times (optional base texture).
+// The fixed-function attributes OSG always provides (osg_Vertex, osg_Color,
+// osg_MultiTexCoord0) are safe to declare: OSG binds missing geometry
+// attributes to constant defaults (color = (1,1,1,0), texcoord = (0,0)),
+// which is exactly what the `clipHasVertexColor` / `clipHasTexture` guards
+// are for.
 // ---------------------------------------------------------------------------
 // LEGACY GLSL (NO #version directive) - REQUIRED in this OSG 3.6.5 build.
 // That build was compiled with OSG_GL_FIXED_FUNCTION_AVAILABLE=ON, which means:
@@ -34,17 +35,13 @@
 // gl_ModelViewProjectionMatrix; both requirements hold for the shaders below.
 
 uniform mat4 clipWorldMatrix;
-varying vec4 clipRootPos;
-varying vec3 clipNormal; 
+varying vec4 clipRootPos; 
 varying vec4 clipColor;
 varying vec2 clipTexCoord;
 
 void main()
 {
     clipRootPos = clipWorldMatrix * gl_Vertex;
-
-    // proper normal transform (inverse transpose), safe for scaled targets
-    clipNormal = transpose(inverse(mat3(clipWorldMatrix))) * gl_Normal;
     clipColor = gl_Color;
     clipTexCoord = gl_MultiTexCoord0.xy;
 
