@@ -103,7 +103,6 @@ SET(HEADERS
   Marker.h
   MatrixUtil.h
   ../common/ARCamera.h
-#  CvCapture.h
   ../common/RemoteAR.h
 )
 
@@ -112,7 +111,6 @@ SET(SOURCES
   Marker.cpp
   MatrixUtil.cpp
   ../common/ARCamera.cpp
-#  CvCapture.cpp
   ../common/RemoteAR.cpp
 )
 
