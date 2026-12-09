@@ -2,13 +2,6 @@ if(NOT OPENCV_FOUND)
     return()
 endif()
 
-if(NOT COVISE_USE_OPENCV4 AND NOT COVISE_USE_OPENCV5)
-    message(WARNING
-      "ARUCO plugin disabled: OpenCV not found or unsupported. "
-      "Supported versions are OpenCV 4 and 5.")
-    return()
-endif()
-
 SET(ARUCO_USE_CUDA FALSE)
 
 IF(ARUCO_USE_CUDA)
