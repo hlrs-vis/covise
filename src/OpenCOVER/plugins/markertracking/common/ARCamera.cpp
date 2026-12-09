@@ -2,11 +2,7 @@
 
 #include <OpenConfig/value.h>
 
-#if CV_VERSION_MAJOR >= 5
 #include <opencv2/calib3d.hpp>
-#else
-#include <opencv2/calib3d/calib3d.hpp>
-#endif
 
 #include <opencv2/imgproc.hpp>
 #include <opencv2/highgui.hpp>
@@ -492,7 +488,6 @@ void ARCamera::calibrateFrame(const cv::Mat &frame,
     int calibrationFlags = 0;
     constexpr float aspectRatio = 1.0f;
 
-#if (CV_VERSION_MAJOR >= 5) || (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 7)
     const auto &boardCorners = board->getChessboardCorners();
     std::vector<std::vector<cv::Point3f>> objectPoints;
     std::vector<std::vector<cv::Point2f>> imagePoints;
@@ -534,40 +529,6 @@ void ARCamera::calibrateFrame(const cv::Mat &frame,
         reprojectionError = cv::calibrateCamera(objectPoints, imagePoints, m_calibrationImageSize,
             cameraMatrix, distCoefficients, rotationVectors,
             translationVectors, calibrationFlags);
-#else
-    std::vector<std::vector<cv::Point2f>> allCornersConcatenated;
-    std::vector<int> allIdsConcatenated;
-    std::vector<int> markerCounterPerFrame;
-    for (size_t i = 0; i < m_allCorners.size(); ++i)
-    {
-        markerCounterPerFrame.push_back(static_cast<int>(m_allCorners[i].size()));
-        for (size_t j = 0; j < m_allCorners[i].size(); ++j)
-        {
-            allCornersConcatenated.push_back(m_allCorners[i][j]);
-            allIdsConcatenated.push_back(m_allIds[i][j]);
-        }
-    }
-    cv::aruco::calibrateCameraAruco(allCornersConcatenated, allIdsConcatenated, markerCounterPerFrame,
-        board, m_calibrationImageSize, cameraMatrix, distCoefficients,
-        cv::noArray(), cv::noArray(), calibrationFlags);
-    std::vector<cv::Mat> allCharucoCorners, allCharucoIds;
-    for (size_t i = 0; i < m_allImages.size(); ++i)
-    {
-        cv::Mat corners, ids;
-        cv::aruco::interpolateCornersCharuco(m_allCorners[i], m_allIds[i], m_allImages[i], board,
-            corners, ids, cameraMatrix, distCoefficients);
-        if (!corners.empty() && !ids.empty())
-        {
-            allCharucoCorners.push_back(corners);
-            allCharucoIds.push_back(ids);
-        }
-    }
-    if (allCharucoCorners.size() >= 4)
-        reprojectionError = cv::aruco::calibrateCameraCharuco(allCharucoCorners, allCharucoIds, board,
-            m_calibrationImageSize, cameraMatrix,
-            distCoefficients, rotationVectors,
-            translationVectors, calibrationFlags);
-#endif
 
     if (!cameraMatrix.empty() && !distCoefficients.empty() && reprojectionError >= 0.0)
         finishCalibration(cameraMatrix, distCoefficients, m_calibrationImageSize, aspectRatio,

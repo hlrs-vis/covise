@@ -29,11 +29,7 @@
 #include <cover/VRViewer.h>
 #include <cover/coVRMSController.h>
 
-#if CV_VERSION_MAJOR >= 5
 #include <opencv2/calib3d.hpp>
-#else
-#include <opencv2/calib3d/calib3d.hpp>
-#endif
 
 #include <opencv2/imgproc.hpp>
 #include <cover/coVRFileManager.h>
@@ -74,8 +70,8 @@ using std::endl;
 #include <sys/msg.h>
 #endif
 
-#if (CV_MAJOR_VERSION < 3 || (CV_MAJOR_VERSION == 3 && CV_MINOR_VERSION < 1))
-#error "At least OpenCV version 3.1 is required"
+#if (CV_MAJOR_VERSION < 4 || (CV_MAJOR_VERSION == 4 && CV_MINOR_VERSION < 7))
+#error "At least OpenCV version 4.7 is required"
 #endif
 
 //#define ARUCO_DEBUG
@@ -190,21 +186,12 @@ bool ARUCOPlugin::initAR()
             break;
         }
 
-#if CV_VERSION_MAJOR >= 5 || (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 7)
         detectorParams = cv::makePtr<cv::aruco::DetectorParameters>();
-#else
-        detectorParams = cv::aruco::DetectorParameters::create();
-#endif
 
 detectorParams->cornerRefinementMethod = cv::aruco::CORNER_REFINE_SUBPIX;
 
-#if CV_VERSION_MAJOR >= 5 || (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 7)
         detector = cv::makePtr<cv::aruco::ArucoDetector>(dictionary, *detectorParams);
-#else
-        detector = cv::makePtr<cv::aruco::ArucoDetector>(*dictionary, *detectorParams);
-#endif
 
-#if CV_VERSION_MAJOR >= 5 || (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR > 7)
         charucoboard = cv::makePtr<cv::aruco::CharucoBoard>(
             cv::Size(squaresX, squaresY), squareLength, markerLength, dictionary);
 
@@ -216,20 +203,6 @@ detectorParams->cornerRefinementMethod = cv::aruco::CORNER_REFINE_SUBPIX;
         cparams.tryRefineMarkers = true;
         cparams.minMarkers = 2; // less strict
         charucoDetector = cv::makePtr<cv::aruco::CharucoDetector>(*charucoboard, cparams);
-#elif (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR == 7)
-        charucoboard = cv::makePtr<cv::aruco::CharucoBoard>(
-            cv::Size(squaresX, squaresY), squareLength, markerLength, dictionary);
-
-
-        cv::aruco::CharucoParameters cparams;
-        cparams.tryRefineMarkers = true;
-        cparams.minMarkers = 2; // less strict
-        charucoDetector = cv::makePtr<cv::aruco::CharucoDetector>(*charucoboard, cparams);
-#else
-        charucoboard = cv::aruco::CharucoBoard::create(
-            squaresX, squaresY, squareLength, markerLength, dictionary);
-        charucoDetector = cv::makePtr<cv::aruco::CharucoDetector>(*charucoboard);
-#endif
     }
     catch (const cv::Exception &e)
     {
@@ -480,7 +453,6 @@ void ARUCOPlugin::opencvLoop()
         if (!detectorParams)
             return false;
 
-#if CV_VERSION_MAJOR >= 5 || (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR > 7)
         detector = cv::makePtr<cv::aruco::ArucoDetector>(dictionary, *detectorParams);
 
         charucoboard = cv::makePtr<cv::aruco::CharucoBoard>(
@@ -491,21 +463,6 @@ void ARUCOPlugin::opencvLoop()
         cparams.tryRefineMarkers = true;
         cparams.minMarkers = 2;
         charucoDetector = cv::makePtr<cv::aruco::CharucoDetector>(*charucoboard, cparams);
-#elif CV_VERSION_MAJOR >= 5 || (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR == 7)
-        detector = cv::makePtr<cv::aruco::ArucoDetector>(dictionary, *detectorParams);
-
-        charucoboard = cv::makePtr<cv::aruco::CharucoBoard>(
-            cv::Size(squaresX, squaresY), squareLength, markerLength, dictionary);
-
-        cv::aruco::CharucoParameters cparams;
-        cparams.tryRefineMarkers = true;
-        cparams.minMarkers = 2;
-        charucoDetector = cv::makePtr<cv::aruco::CharucoDetector>(*charucoboard, cparams);
-#else
-        detector = cv::makePtr<cv::aruco::ArucoDetector>(*dictionary, *detectorParams);
-        charucoboard = cv::aruco::CharucoBoard::create(squaresX, squaresY, squareLength, markerLength, dictionary);
-        charucoDetector = cv::makePtr<cv::aruco::CharucoDetector>(*charucoboard);
-#endif
         return true;
     };
 
@@ -585,11 +542,7 @@ void ARUCOPlugin::opencvLoop()
             corners.clear();
             rejected.clear();
 
-#if (CV_VERSION_MAJOR >= 4)
             detector->detectMarkers(gray, corners, ids[captureIdx], rejected);
-#else
-            cv::aruco::detectMarkers(gray, dictionary, corners, ids[captureIdx], detectorParams, rejected);
-#endif
 
             if (ids[captureIdx].empty())
             {
@@ -598,11 +551,7 @@ void ARUCOPlugin::opencvLoop()
                 if (zeroMarkerStreak >= 3) // temporary lower threshold from 10 to 3
                 {
 
-                    #if (CV_VERSION_MAJOR >= 4)
-                                        detector->detectMarkers(gray, corners, ids[captureIdx], rejected);
-                    #else
-                                        cv::aruco::detectMarkers(gray, dictionary, corners, ids[captureIdx], detectorParams, rejected);
-                    #endif
+                    detector->detectMarkers(gray, corners, ids[captureIdx], rejected);
                     zeroMarkerStreak = 0;
                 }
             }
