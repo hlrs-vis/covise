@@ -52,12 +52,14 @@ public:
             ButtonCallback onRemoveBox,
             ButtonCallback onClearAll,
             ButtonCallback onLoadSetup,
+            ButtonCallback onSaveSetup,
             ButtonCallback onBoxesVisible,
             BoxSizeDragCallback onBoxSizeDrag)
             : modeButton(std::move(onModeButton))
             , removeBox(std::move(onRemoveBox))
             , clearAll(std::move(onClearAll))
             , loadSetup(std::move(onLoadSetup))
+            , saveSetup(std::move(onSaveSetup))
             , boxesVisible(std::move(onBoxesVisible))
             , boxSizeDrag(std::move(onBoxSizeDrag))
         {
@@ -67,6 +69,7 @@ public:
         ButtonCallback removeBox;
         ButtonCallback clearAll;
         ButtonCallback loadSetup;
+        ButtonCallback saveSetup;
         ButtonCallback boxesVisible;
         BoxSizeDragCallback boxSizeDrag;
     };
@@ -99,6 +102,7 @@ private:
     opencover::ui::Button *m_addBoxBtn = nullptr;
     opencover::ui::Button *m_removeBoxBtn = nullptr;
     opencover::ui::Button *m_clearBtn = nullptr;
+    opencover::ui::Button *m_saveBtn = nullptr;
     opencover::ui::Button *m_showBoxesBtn = nullptr;
     opencover::ui::Label *m_statusLabel = nullptr;
 

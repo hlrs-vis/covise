@@ -72,7 +72,8 @@ automatically.
 | **Box size X / Y / Z** | sliders showing the world extent of the currently *selected* box; dragging one resizes that box around its center (see "Resizing a box"). |
 | **Show box ghosts** (toggle) | show/hide the translucent ghost cubes (configurable, persists per model). |
 | **Clear** | removes all boxes and all targets (restoring their original rendering). |
-| **Apply setup from config** | re-apply the targets listed in the plugin config. |
+| **Apply setup from config** | re-sync the scene from the plugin config (targets, boxes, show-boxes). |
+| **Save current setup** | write the current targets, box AABBs and show-boxes flag back into the plugin config (and, for a file-loaded object, its `.cover` sidecar). |
 
 The label at the bottom shows the current target list and box count.
 Selecting a box with the Selection plugin highlights it in red.
@@ -105,6 +106,34 @@ URL, so the config name is matched by exact name, basename, or prefix
 (e.g. `terrain` matches `/path/to/terrain.obj`). Manually made changes
 (remove target, add box) stop the config from being auto-applied; press
 "Apply setup from config" to hand control back to the config.
+
+**Saving the current state.** "Save current setup" captures the live scene
+state — every active target, each box as its current world-space AABB, and
+the show-boxes flag — and writes it back into the `[Setup]` config. Because
+`targets`/`boxes`/`showBoxes` are *per-model* entries, for a file-loaded
+main object this also persists into the object's `.cover` sidecar. The
+sidecar is **flushed to disk immediately when the button is pressed**, so
+the save survives any kind of quit (Ctrl+C, `kill`, window close) — it is
+not deferred to shutdown. "Apply setup from config" is the read-back
+counterpart: it re-applies the config to the running session, and the saved
+setup is applied automatically at the next startup.
+
+**Troubleshooting "Save current setup".**
+
+* The save is immediate — after clicking, check that
+  `<main object>.cover` (e.g. `test_geometry/terrain.obj.cover`) contains a
+  `['plugin-Clip:Setup']` section with `targets` and `boxes`. The status
+  line and stderr confirm it: `Setup saved: N target(s), M box(es)` / `CLIP:
+  saved setup -> ...`.
+* The saved setup is applied at the **next startup** (or via "Apply setup
+  from config" in the running session) — it is *not* re-applied to the
+  running scene on its own.
+* If the button or its behavior seems missing/stale, check `pgrep -af
+  'linux64opt/bin/cover'`: an instance started before the latest build still
+  loads the old `libClip.so`.
+* "Save current setup" persists the box AABBs + target names (config). A
+  live cut additionally needs the clip shader to be active for the target in
+  that session — that part is not persisted.
 
 ## Limitations
 

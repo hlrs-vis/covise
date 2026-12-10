@@ -2,6 +2,7 @@
 
 #include <cover/coVRPluginSupport.h>
 #include <cover/coVRConfig.h>
+#include <cover/coVRFileManager.h>
 
 #include <osg/Geode>
 #include <osg/Geometry>
@@ -22,6 +23,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <thread>
+#include <chrono>
+#include <cover/coVRPluginList.h>
 
 #include "ClipBoxNode.h"
 #include "ClipShared.h"
@@ -97,6 +101,7 @@ void ClipPlugin::initUI()
         [this](bool) { removeLastBox(); },
         [this](bool) { clearAll(); },
         [this](bool) { loadSetup(); },
+        [this](bool) { saveSetup(); },
         [this](bool visible) { setBoxesVisible(visible); },
         [this](ClipBoxNode *, const osg::Vec3 &size) { boxSizeDrag(size); });
     m_ui = std::make_unique<ClipUIManager>(std::move(cbs));
@@ -765,6 +770,16 @@ void ClipPlugin::boxSizeDrag(const osg::Vec3 &size)
     m_manual = true;
 }
 
+// the inverse of parseBoxString()
+std::string ClipPlugin::boxString(const osg::Vec3 &lo, const osg::Vec3 &hi)
+{
+    char buf[96];
+    std::snprintf(buf, sizeof(buf), "%.6g,%.6g,%.6g,%.6g,%.6g,%.6g",
+                  (double)lo.x(), (double)lo.y(), (double)lo.z(),
+                  (double)hi.x(), (double)hi.y(), (double)hi.z());
+    return buf;
+}
+
 bool ClipPlugin::parseBoxString(const std::string &s, osg::Vec3 &lo, osg::Vec3 &hi)
 {
     std::vector<double> v;
@@ -919,8 +934,7 @@ void ClipPlugin::clearAll()
 
 void ClipPlugin::preFrame()
 {
-
-    // keep the box list in sync with the scene (boxes may have been removed
+   // keep the box list in sync with the scene (boxes may have been removed
     // by the user / the Move plugin may have wrapped them) and re-resolve the
     // targets (a reload or a Move-plugin rewrap may have replaced the nodes).
     // Runs BEFORE the viewer frame, so it sees the scene as of the previous
@@ -1054,6 +1068,53 @@ void ClipPlugin::loadSetup()
     // a (re)loaded setup means the config is in charge again
     m_manual = false;
     syncSetup();
+}
+
+void ClipPlugin::saveSetup()
+{
+    if (!m_cfgTargets || !m_cfgBoxes)
+        return;
+
+    // the targets, in the order they were added
+    std::vector<std::string> targetNames;
+    targetNames.reserve(m_targets.size());
+    for (const auto &t : m_targets)
+        targetNames.push_back(t.name);
+
+    // the boxes, as world-space AABBs in ObjectsRoot space
+    std::vector<std::string> boxStrings;
+    osg::Group *root = cover->getObjectsRoot();
+    boxStrings.reserve(m_boxes.size());
+    for (const auto &b : m_boxes)
+    {
+        if (!b || b->getNumParents() == 0)
+            continue;
+        osg::Vec3 lo, hi;
+        b->worldAABB(root, lo, hi);
+        boxStrings.push_back(boxString(lo, hi));
+    }
+
+    // writing the PerModel entries pushes them into the workspace (the main
+    // object's .cover sidecar); the updaters fire loadSetup(), which is a
+    // no-op because the scene now already matches the config
+    *m_cfgTargets = targetNames;
+    *m_cfgBoxes = boxStrings;
+    *m_cfgShowBoxes = m_showBoxes;
+
+    // The sidecar is only written to disk on a clean shutdown, so a
+    // Ctrl+C / kill / window-close exit would lose the saved setup. Flush
+    // it immediately so the save survives any kind of quit.
+    bool flushed = coVRFileManager::instance() &&
+                   coVRFileManager::instance()->flushSidecar();
+
+    m_manual = true; // the config now mirrors the scene; no auto-apply wanted
+    updateUi();
+    if (m_ui)
+        m_ui->setStatusLabel("Setup saved: " + std::to_string(targetNames.size()) +
+                             " target(s), " + std::to_string(boxStrings.size()) + " box(es)" +
+                             (flushed ? "" : " (no sidecar - no local file loaded)"));
+    std::fprintf(stderr, "CLIP: saved setup -> %zu target(s), %zu box(es), showBoxes=%d, sidecar flushed=%d\n",
+                 targetNames.size(), boxStrings.size(), (int)m_showBoxes, (int)flushed);
 }
 
 void ClipPlugin::syncSetup()

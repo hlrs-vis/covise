@@ -108,6 +108,14 @@ void ClipUIManager::init()
     loadSetupBtn->setText("Apply setup from config");
     loadSetupBtn->setCallback([this](bool state)
         { m_cbs.loadSetup(state); });
+
+    // persist the current targets + boxes into the plugin config (and, for a
+    // file-loaded main object, its .cover sidecar) so the setup survives
+    // restarts; the counterpart of "Apply setup from config"
+    m_saveBtn = new ui::Button(m_group, "SaveSetup");
+    m_saveBtn->setText("Save current setup");
+    m_saveBtn->setCallback([this](bool state)
+        { m_cbs.saveSetup(state); });
 }
 
 void ClipUIManager::setMode(ClipMode m)

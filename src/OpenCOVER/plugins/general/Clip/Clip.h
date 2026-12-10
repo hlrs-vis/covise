@@ -155,6 +155,8 @@ private:
     void removeLastBox();
     void setBoxesVisible(bool visible);
     void clearAll();
+    // format a world AABB as a config box string "minX,minY,minZ,maxX,maxY,maxZ"
+    static std::string boxString(const osg::Vec3 &lo, const osg::Vec3 &hi);
     // the currently selected box (first box in the Selection plugin's
     // selection); nullptr if none is selected
     ClipBoxNode *selectedBox() const;
@@ -186,6 +188,11 @@ private:
     // ---- setup (config) ----
     void loadSetup();
     void syncSetup();
+    // write the live state (targets, boxes, showBoxes) back into the plugin
+    // config so it can be re-applied later; for a file-loaded main object the
+    // PerModel entries are additionally persisted to its .cover sidecar
+    // (written to disk when the file/COVER closes)
+    void saveSetup();
     // keep the configured `boxes` in sync with the scene: configured boxes
     // are created, moved/resized in place (matched by center proximity), and
     // boxes that used to be configured but no longer are removed. Boxes the
