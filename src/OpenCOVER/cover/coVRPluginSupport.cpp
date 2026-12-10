@@ -901,7 +901,7 @@ coVRPluginSupport::coVRPluginSupport()
 
     m_toolBar = NULL;
     numClipPlanes = coCoviseConfig::getInt("COVER.NumClipPlanes", 3);
-    for (int i = 0; i < numClipPlanes; i++)
+    for (int i = 0; i < MAX_NUM_CLIP_PLANES; i++) // initialize and allocate all clip planes
     {
         clipPlanes[i] = new osg::ClipPlane();
         clipPlanes[i]->setClipPlaneNum(i);
