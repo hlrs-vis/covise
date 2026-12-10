@@ -137,7 +137,7 @@ private:
     static void geodeWorldAABB(const osg::Geode *geode, osg::Vec3 &min, osg::Vec3 &max);
 
     // ---- targets ----
-    void addTarget(const std::string &name);
+    void addTarget(const std::string &name, bool interactive = false);
     void removeTarget(const std::string &name);
     // keep each target's geode list in sync with the live scene (paged tiles
     // are added/expired while the plugin runs); applies the clip shader to new
@@ -196,6 +196,9 @@ private:
 
     ClipMode m_mode = ClipMode::None;
     bool m_manual = false; // user interacted -> config no longer auto-applies
+    // the target added by the last interactive pick; picking a different
+    // object in PickTarget mode removes it again (back to default lighting)
+    std::string m_interactiveTarget;
 
     std::vector<Target> m_targets;
     std::map<std::string, size_t> m_targetIndex; // target name -> index into m_targets

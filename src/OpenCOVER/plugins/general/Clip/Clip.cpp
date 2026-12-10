@@ -485,8 +485,10 @@ void ClipPlugin::removeClipFromGeode(osg::Geode *geode)
 // targets
 // ---------------------------------------------------------------------------
 
-void ClipPlugin::addTarget(const std::string &name)
+void ClipPlugin::addTarget(const std::string &name, bool interactive)
 {
+    if (interactive && !name.empty())
+        m_interactiveTarget = name;
     if (name.empty() || m_targetIndex.count(name))
         return;
 
@@ -550,6 +552,8 @@ void ClipPlugin::removeTarget(const std::string &name)
         removeClipFromGeode(g);
     m_targets.erase(m_targets.begin() + it->second);
     m_targetIndex.erase(it);
+    if (m_interactiveTarget == name)
+        m_interactiveTarget.clear();
 
     // renumber the index map
     for (size_t i = 0; i < m_targets.size(); ++i)
@@ -903,6 +907,7 @@ void ClipPlugin::clearAll()
         names.push_back(kv.first);
     for (const auto &n : names)
         removeTarget(n);
+    m_interactiveTarget.clear();
     m_manual = false;
     m_ui->setBoxSizeSliders(osg::Vec3(clip::DEFAULT_BOX_SIZE[0], clip::DEFAULT_BOX_SIZE[1], clip::DEFAULT_BOX_SIZE[2]));
     updateUi();
@@ -1156,7 +1161,11 @@ bool ClipPlugin::selectionChanged()
     switch (m_mode)
     {
     case ClipMode::PickTarget:
-        addTarget(name);
+        // exclusive picking: the newly selected target replaces the
+        // previously picked one, which restores its default lighting
+        if (!m_interactiveTarget.empty() && m_interactiveTarget != name)
+            removeTarget(m_interactiveTarget);
+        addTarget(name, true);
         break;
     case ClipMode::BoxFromObject:
         boxFromObject(geode, name);
