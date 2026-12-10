@@ -1388,6 +1388,10 @@ void coVRFileManager::unloadFile(const char *file)
     {
         if (m_settings)
         {
+            // flush the per-model config to disk BEFORE dropping the bridge;
+            // the destructor-based save would only run at process exit (and
+            // not at all when the bridge is destroyed mid-session)
+            m_settings->save();
             cover->m_config.removeWorkspaceBridge(m_settings.get());
             m_settings.reset();
             m_mainFile.clear();
@@ -1400,6 +1404,14 @@ coVRFileManager *coVRFileManager::instance()
     if (!s_instance)
         s_instance = new coVRFileManager;
     return s_instance;
+}
+
+bool coVRFileManager::flushSidecar()
+{
+    if (!m_settings)
+        return false;
+    m_settings->save();
+    return true;
 }
 
 class coReadFileCallback : public osgDB::Registry::ReadFileCallback

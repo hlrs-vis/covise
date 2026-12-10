@@ -122,6 +122,14 @@ public:
     ~coVRFileManager();
     static coVRFileManager *instance();
 
+    /// Flush the per-model (.cover sidecar) config to disk immediately.
+    /// Normally this only happens on a clean shutdown (the bridge's
+    /// destructor), but if the user quits in a way that skips cleanup
+    /// (Ctrl+C, window close, kill) the saved state is lost. Call this
+    /// right after writing the PerModel config so it persists now.
+    /// Returns true if a sidecar was flushed, false if there is none.
+    bool flushSidecar();
+
     std::string findFileExt(const Url &url);
 
     // returns the full path for file

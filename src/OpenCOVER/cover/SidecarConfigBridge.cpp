@@ -113,7 +113,12 @@ static void pruneEmptySections(toml::v3::table *tbl)
     }
 }
 
-SidecarConfigBridge::~SidecarConfigBridge()
+void SidecarConfigBridge::save()
+{
+    saveImpl();
+}
+
+void SidecarConfigBridge::saveImpl()
 {
     if (!m_save)
         return;
@@ -126,6 +131,13 @@ SidecarConfigBridge::~SidecarConfigBridge()
             std::ofstream f(temp);
             f << m_toml;
             f.close();
+            if (f.fail())
+            {
+                // keep the existing sidecar untouched when the write failed
+                // (read-only data dir, permission error, ...)
+                std::cerr << "failed to write config to " << temp << std::endl;
+                return;
+            }
         }
         std::string backup = m_file + ".backup";
         std::remove(backup.c_str());
@@ -140,6 +152,11 @@ SidecarConfigBridge::~SidecarConfigBridge()
     {
         std::cerr << "failed to save config to " << temp << ": " << ex.what() << std::endl;
     }
+}
+
+SidecarConfigBridge::~SidecarConfigBridge()
+{
+    saveImpl();
 }
 
 // store values to TOML, unless when seen for the first time: then retrieve from TOML and set value, for both Value<V>'s and Array<V>'s

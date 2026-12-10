@@ -11,6 +11,10 @@ public:
     ~SidecarConfigBridge();
 
     bool wasChanged(const opencover::config::ConfigBase *entry) override;
+    // flush the in-memory config to the .cover file; only the master writes.
+    // Called on clean shutdown (file unload) because the destructor-based save
+    // alone would never run: the bridge lives until process exit.
+    void save();
 
     struct Key
     {
@@ -27,6 +31,7 @@ public:
     };
 
 private:
+    void saveImpl();
     template<class V>
     bool toOrFromToml(const opencover::config::ConfigBase *entry, const Key &key, bool seen);
 
