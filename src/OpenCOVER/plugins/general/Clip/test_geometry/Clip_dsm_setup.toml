@@ -1,6 +1,11 @@
 # Pre-applied Clip setup for the DSM test scene (v2). dsm_terrain is a
 # multi-geode .osgb (one object, 9 tile geodes) used as the clip target.
-# Boxes are created in the scene with the Clip menu.
+# Boxes are plain world-space AABBs covering the first two surface spikes;
+# the third spike stays uncut on purpose.
 [Setup]
 targets = ["dsm_terrain"]
+boxes = [
+    "-1.5,-1.5,-1,1.5,1.5,7",   # spike at (0,0)
+    "3.75,-5.25,-1,6.25,-2.75,4.5",  # spike at (5,-4)
+]
 showBoxes = true

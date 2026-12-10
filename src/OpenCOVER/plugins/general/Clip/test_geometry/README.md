@@ -9,8 +9,11 @@ Generated geometry to test the Clip plugin without a COVISE data source.
 | file | role | geometry |
 |---|---|---|
 | `terrain.obj` | target | 40x40 wavy heightfield (central mound + ripples), z in `[0, ~2]` |
-| `building1.obj` | void | 3x3 box at the mound peak, `z -1..7` (straddles the surface) |
-| `building2.obj` | void | 2.5x2.5 box on a slope, `z -1..4.5` (straddles the surface) |
+| `building1.obj` | (visual) | 3x3 box at the mound peak, `z -1..7` (straddles the surface) |
+| `building2.obj` | (visual) | 2.5x2.5 box on a slope, `z -1..4.5` (straddles the surface) |
+
+The two clip boxes in `Clip_setup.toml` use the **building AABBs**, so each
+building visibly marks the hole it cuts.
 
 The boxes deliberately extend both below and above the terrain so the terrain
 is actually cut where they overlap.
@@ -25,8 +28,8 @@ footprints modelled as flat-topped spikes that are **part of the surface**
 | file | role | geometry |
 |---|---|---|
 | `dsm_terrain.osgb` | target | group `dsm_terrain` with geodes `tile0..tile8`; spikes at (0,0) h=5.5, (5,-4) h=3.8, (-6,5) h=4.6 |
-| `building1.obj` | void | 3x3 box at (0,0), covers the first spike |
-| `building2.obj` | void | 2.5x2.5 box at (5,-4), covers the second spike |
+| `building1.obj` | (visual) | 3x3 box at (0,0), marks the first spike's clip box |
+| `building2.obj` | (visual) | 2.5x2.5 box at (5,-4), marks the second spike's clip box |
 
 The third spike has no void box on purpose: it must remain uncut.
 
@@ -55,9 +58,26 @@ instead of the (empty) installed default.
 1. Enable the **Selection** navigation mode (laser point + action button).
 2. In the **Clip objects** menu press **Pick target (e.g. terrain)** and pick
    the terrain.
-3. Press **Add void object** and pick `building1.obj`, then `building2.obj`.
-4. A hole appears where each box overlaps the terrain; the boxes stay hidden
-   but pickable.
+3. Press **Box from picked object** and pick `building1.obj`, then
+   `building2.obj` — or use **Add box at hit point** with the interactor on
+   the terrain.
+4. A hole appears where each box overlaps the terrain; the ghost cubes are
+   visible (toggle **Show box ghosts**).
+
+Note: in v2 the config has no "voids"/object-based boxes — pre-applied boxes
+are plain world-space AABBs in the `boxes = ["minX,minY,minZ,maxX,maxY,maxZ"]`
+list of the `[Setup]` section. Picking a new target replaces the previous
+one (only the currently picked object is clipped).
+
+### Saving the current state
+
+**Save current setup** (Clip objects menu) writes the live targets, box
+AABBs and the show-boxes flag back into the plugin config. For a file-loaded
+main object the `[Setup]` entries are `PerModel`, so they are also persisted
+into the object's `.cover` sidecar (written to disk when the file/COVER
+closes) and re-applied when the object is loaded again. **Apply setup from
+config** is the counterpart (re-syncs the scene from the config, removing
+deviating boxes and targets).
 
 ## What to check
 
@@ -68,7 +88,7 @@ instead of the (empty) installed default.
   the box (further down the view ray) stays visible.
 - The buildings are **not** rendered in front of the terrain — they are still
   depth-tested, so the part of a building behind the terrain is hidden.
-- **Clear all** removes the holes; **Remove void object** removes one.
+- **Clear all** removes the holes; **Remove last box** removes one.
 - DSM scene: the cut spans **tile borders** without gaps (all 9 geodes are
   clipped), the unboxed spike stays, and the terrain behind the boxes is kept.
 

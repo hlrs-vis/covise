@@ -64,6 +64,7 @@ fi
 
 echo "Clip test (v2): mode=$MODE"
 echo "  target: terrain.obj (pre-applied from config in setup mode)"
+echo "  boxes:  two pre-applied AABBs (the building footprints) in setup mode"
 echo "Launching: $COVER terrain.obj building1.obj building2.obj opencover://plugin/Clip $*"
 echo
 echo "Tip: enable the 'Selection' nav mode, then use the 'Clip objects' menu:"
