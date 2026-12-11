@@ -47,6 +47,7 @@ boxes) can be stored in the plugin's config file and re-applied on (re)load.
 
 #include <cover/ui/Owner.h>
 #include <cover/coVRPlugin.h>
+#include <cover/coVRNavigationManager.h>
 #include <cover/coVRSelectionManager.h>
 #include <OpenConfig/value.h>
 #include <OpenConfig/array.h>
