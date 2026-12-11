@@ -70,11 +70,6 @@ boxes) can be stored in the plugin's config file and re-applied on (re)load.
 
 using namespace opencover;
 
-namespace osg
-{
-class Group;
-}
-
 class ClipBoxNode;
 class ClipUIManager;
 
