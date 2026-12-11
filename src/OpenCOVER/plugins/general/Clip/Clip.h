@@ -111,6 +111,8 @@ private:
     void initUI();
 
     // ---- scene-graph helpers (helper-wrapped / paged objects) ----
+    // set the active pick mode; entering a pick mode also switches the
+    // navigation to Selection (and leaving it restores the previous mode)
     void setMode(ClipMode m);
 
     // the (top-level) object a node belongs to: the highest ancestor (skipping
@@ -202,6 +204,9 @@ private:
     void updateUi();
 
     ClipMode m_mode = ClipMode::None;
+    // the navigation mode that was active before a pick mode switched the
+    // navigation to Selection; restored when the pick mode is left
+    coVRNavigationManager::NavMode m_savedNavMode = coVRNavigationManager::NavNone;
     bool m_manual = false; // user interacted -> config no longer auto-applies
     // the target added by the last interactive pick; picking a different
     // object in PickTarget mode removes it again (back to default lighting)

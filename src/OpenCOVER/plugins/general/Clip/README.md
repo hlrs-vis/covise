@@ -68,6 +68,10 @@ automatically.
 | **Pick target** (toggle) | enter/leave target-picking mode: select an object (e.g. the terrain) to add/remove it as a clip target. Multiple targets are supported. |
 | **Box from picked object** (toggle) | enter/leave box-from-object mode: select an object to create a clip box matching its world AABB. |
 | **Add box at hit point** (toggle) | while enabled, **each click** on an object drops a default 10 × 2 × 10 box with its bottom corner at the hit point. Untoggle when done — place as many boxes as you like, anywhere you can point. |
+
+Entering any of the three pick modes switches the navigation automatically
+into **Selection** mode (no need to press it in the Navigation menu first);
+leaving the pick mode restores the navigation mode that was active before.
 | **Remove last box** | removes the most recently created box. |
 | **Box size X / Y / Z** | sliders showing the world extent of the currently *selected* box; dragging one resizes that box around its center (see "Resizing a box"). |
 | **Show box ghosts** (toggle) | show/hide the translucent ghost cubes (configurable, persists per model). |

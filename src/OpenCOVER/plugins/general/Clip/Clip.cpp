@@ -20,11 +20,10 @@
 
 #include <algorithm>
 #include <cfloat>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
-#include <thread>
-#include <chrono>
 #include <cover/coVRPluginList.h>
 
 #include "ClipBoxNode.h"
@@ -113,6 +112,10 @@ bool ClipPlugin::destroy()
 {
     clearAll();
     coVRSelectionManager::instance()->removeListener(this);
+    // leave Selection mode if we still are in one of our pick modes (a
+    // leftover pick mode would keep stealing clicks from the other plugins)
+    if (m_mode != ClipMode::None)
+        setMode(ClipMode::None);
     m_ui.reset(); // destroy the UI elements before the plugin (their owner) goes
     return true;
 }
@@ -317,6 +320,32 @@ void ClipPlugin::geodeWorldAABB(const osg::Geode *geode, osg::Vec3 &min, osg::Ve
 
 void ClipPlugin::setMode(ClipMode m)
 {
+    if (m_mode == m)
+        return;
+    const bool wasActive = (m_mode != ClipMode::None);
+    const bool becomesActive = (m != ClipMode::None);
+
+    // entering a pick mode: the user is about to click on objects, so switch
+    // the navigation into Selection mode automatically (remember where we
+    // came from); leaving a pick mode restores it. Only restored while the
+    // navigation is still in Selection: if the user switched manually in
+    // the meantime (or a provider mode was unloaded), that choice wins.
+    if (becomesActive && !wasActive)
+    {
+        m_savedNavMode = coVRNavigationManager::instance()->getMode();
+        coVRNavigationManager::instance()->setNavMode(coVRNavigationManager::Select);
+    }
+    else if (wasActive && !becomesActive &&
+             coVRNavigationManager::instance()->getMode() == coVRNavigationManager::Select)
+    {
+        // restoring the previous mode; built-in modes are always restorable.
+        // A provider-based mode (ID >= NumNavModes, e.g. the Move plugin's)
+        // might be gone by now - in that case keep Selection: the user can
+        // pick their navigation mode again in the menu
+        if (m_savedNavMode >= 0 && m_savedNavMode < coVRNavigationManager::NumNavModes)
+            coVRNavigationManager::instance()->setNavMode(m_savedNavMode);
+    }
+
     m_mode = m;
     m_ui->setMode(m);
 }
@@ -646,7 +675,16 @@ void ClipPlugin::addBoxAABB(const osg::Vec3 &min, const osg::Vec3 &max)
     osg::Group *root = cover->getObjectsRoot();
     if (!root)
         return;
-    // guard against degenerate / inverted boxes
+    // guard against degenerate / inverted boxes, and against non-finite
+    // coordinates (a geode bound can be infinite while tiles are still
+    // loading); such a box would persist as an "edge into infinity"
+    if (!std::isfinite(min.x()) || !std::isfinite(min.y()) || !std::isfinite(min.z()) ||
+        !std::isfinite(max.x()) || !std::isfinite(max.y()) || !std::isfinite(max.z()))
+    {
+        if (cover->debugLevel(3))
+            std::fprintf(stderr, "CLIP: ignoring box with non-finite bounds\n");
+        return;
+    }
     osg::Vec3 lo(std::min(min.x(), max.x()), std::min(min.y(), max.y()), std::min(min.z(), max.z()));
     osg::Vec3 hi(std::max(min.x(), max.x()), std::max(min.y(), max.y()), std::max(min.z(), max.z()));
     if ((hi - lo).length2() <= 0.0f)
@@ -773,6 +811,11 @@ void ClipPlugin::boxSizeDrag(const osg::Vec3 &size)
 // the inverse of parseBoxString()
 std::string ClipPlugin::boxString(const osg::Vec3 &lo, const osg::Vec3 &hi)
 {
+    // non-finite coordinates would serialize as literal "inf"/"nan" into the
+    // config; callers are guarded, but never let it through here either
+    if (!std::isfinite(lo.x()) || !std::isfinite(lo.y()) || !std::isfinite(lo.z()) ||
+        !std::isfinite(hi.x()) || !std::isfinite(hi.y()) || !std::isfinite(hi.z()))
+        return "";
     char buf[96];
     std::snprintf(buf, sizeof(buf), "%.6g,%.6g,%.6g,%.6g,%.6g,%.6g",
                   (double)lo.x(), (double)lo.y(), (double)lo.z(),
@@ -802,6 +845,13 @@ bool ClipPlugin::parseBoxString(const std::string &s, osg::Vec3 &lo, osg::Vec3 &
         return false;
     lo = osg::Vec3(std::min(v[0], v[3]), std::min(v[1], v[4]), std::min(v[2], v[5]));
     hi = osg::Vec3(std::max(v[0], v[3]), std::max(v[1], v[4]), std::max(v[2], v[5]));
+    // reject non-finite coordinates ("inf"/"nan" strings parse fine with
+    // strtod); a box with an infinite corner renders as a normal box with
+    // one top edge running into the distance and round-trips through the
+    // config forever
+    for (const auto val : { lo.x(), lo.y(), lo.z(), hi.x(), hi.y(), hi.z() })
+        if (!std::isfinite(val))
+            return false;
     return (hi - lo).length2() > 0.0;
 }
 
@@ -833,7 +883,10 @@ void ClipPlugin::syncBoxes()
     {
         osg::Vec3 lo, hi;
         if (!parseBoxString(s, lo, hi))
+        {
+            std::fprintf(stderr, "CLIP: ignoring invalid config box '%s'\n", s.c_str());
             continue;
+        }
         // reuse a live box if one is close enough to be the same box
         ClipBoxNode *best = nullptr;
         float bestD = 0.25f; // ~0.5 world units per corner
@@ -1091,7 +1144,9 @@ void ClipPlugin::saveSetup()
             continue;
         osg::Vec3 lo, hi;
         b->worldAABB(root, lo, hi);
-        boxStrings.push_back(boxString(lo, hi));
+        const std::string s = boxString(lo, hi);
+        if (!s.empty())
+            boxStrings.push_back(s); // empty = non-finite bounds; never persist those
     }
 
     // writing the PerModel entries pushes them into the workspace (the main
