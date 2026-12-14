@@ -36,6 +36,7 @@ endforeach()
 set(CLIP_SHADER_STAMP "${CMAKE_CURRENT_BINARY_DIR}/clip_shaders_staged.stamp")
 add_custom_command(
   OUTPUT ${CLIP_SHADER_STAMP}
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/${CLIP_SHADER_REL_DIR}"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ClipShaders}
           "${CMAKE_BINARY_DIR}/${CLIP_SHADER_REL_DIR}"
   COMMAND ${CMAKE_COMMAND} -E touch ${CLIP_SHADER_STAMP}
