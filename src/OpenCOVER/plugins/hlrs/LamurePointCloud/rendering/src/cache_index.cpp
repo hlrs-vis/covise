@@ -183,6 +183,8 @@ get_slot(const model_t model_id, const node_t node_id) {
 const bool cache_index::
 is_node_indexed(const model_t model_id, const node_t node_id) {
     std::lock_guard<std::mutex> lock(mutex_);
+    if (maps_.size() == 0)
+        return false;
     return maps_[model_id].find(node_id) != maps_[model_id].end();
 }
 

@@ -611,6 +611,13 @@ SET(SCM_BOOST_INCLUDE_SEARCH_DIRS
 
 SET(SCM_BOOST_LIBRARY_SEARCH_DIRS
     /src/externlibs/zebu/boost/lib
+#add -D BOOST_FILESYSTEM_NO_LIB
+
+
+include_directories(/src/externlibs/zebu/freetype/include)
+include_directories(/src/externlibs/zebu/freeimage/include)
+include_directories("/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.5/include")
+add_definitions(-DBOOST_DYN_LINK)
 	
 cd build\cmake\build
 cmake .. -G "Visual Studio 18 2026" -A x64  -DCMAKE_INSTALL_PREFIX=c:/src/externlibs/zebu/schism -DCMAKE_DEBUG_POSTFIX=d -DCMAKE_PREFIX_PATH=c:/src/externlibs/zebu/Coin3D;c:/src/externlibs/zebu/curl;c:/src/externlibs/zebu/ffmpeg;c:/src/externlibs/zebu/freetype;c:/src/externlibs/zebu/giflib;c:/src/externlibs/zebu/glut;c:/src/externlibs/zebu/icu;c:/src/externlibs/zebu/jpeg;c:/src/externlibs/zebu/libpng;c:/src/externlibs/zebu/nvtt;c:/src/externlibs/zebu/OpenEXR;c:/src/externlibs/zebu/OpenSSL;c:/src/externlibs/zebu/Python;c:/src/externlibs/zebu/qt5;c:/src/externlibs/zebu/SDL;c:/src/externlibs/zebu/tiff;c:/src/externlibs/zebu/xerces;c:/src/externlibs/zebu/zlib;c:/src/externlibs/zebu/gdal;c:/src/externlibs/zebu/opencv;c:/src/externlibs/zebu/freeimage
@@ -897,6 +904,11 @@ cmake .. -G "Visual Studio 18 2026" -A x64  -DCMAKE_INSTALL_PREFIX=c:/src/extern
 ##########
 anari
 cmake .. -G "Visual Studio 18 2026" -A x64  -DCMAKE_INSTALL_PREFIX=c:/src/externlibs/zebu/anari -DCMAKE_DEBUG_POSTFIX=d  -DCMAKE_PREFIX_PATH=c:/src/externlibs/zebu/glfw;c:/src/externlibs/zebu/OpenSceneGraph
+
+
+##########
+LASzip
+cmake .. -G "Visual Studio 18 2026" -A x64  -DCMAKE_INSTALL_PREFIX=c:/src/externlibs/zebu/LASzip -DCMAKE_DEBUG_POSTFIX=d  -DCMAKE_PREFIX_PATH=c:/src/externlibs/zebu/glfw;c:/src/externlibs/zebu/OpenSceneGraph
 
 ############
 ###

@@ -727,6 +727,7 @@ public:
     bool gpuOrganizationReady() const { return m_gpu_org_ready.load(std::memory_order_acquire); }
 
     void init();
+    void preShutdown();
     void shutdown();
     void detachCallbacks();
     void syncHudCameras();

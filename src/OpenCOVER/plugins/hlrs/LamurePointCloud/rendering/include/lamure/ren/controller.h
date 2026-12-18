@@ -33,6 +33,8 @@ class controller
     static controller *get_instance();
     static void destroy_instance();
 
+    void shutdownThreads();
+
     controller(const controller &) = delete;
     controller &operator=(const controller &) = delete;
     virtual ~controller();

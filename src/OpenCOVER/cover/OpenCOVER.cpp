@@ -1019,7 +1019,7 @@ void OpenCOVER::loop()
             std::cerr << "COVER.ExitCommand " << exitCommand << " returned exit code  " << ret << std::endl;
         }
     }
-
+    shutdownPager(); // shutdown the database pager so that no tiles are accessed when they get deleted here.
     m_visPlugin = NULL; // prevent any new messages from being sent
     coVRPluginList::instance()->unloadAllPlugins(coVRPluginList::Vis);
     coVRFileManager::instance()->unloadFile();
@@ -1028,6 +1028,28 @@ void OpenCOVER::loop()
     frame();
 }
 
+void OpenCOVER::shutdownPager()
+{
+    // Keep the pager alive throughout shutdown.
+    osg::ref_ptr<osgDB::DatabasePager> pager = VRViewer::instance()->getScene()->getDatabasePager();
+
+    // 1. Stop the viewer's rendering loop/threading.
+    VRViewer::instance()->setDone(true);
+    VRViewer::instance()->stopThreading();
+
+    if (pager.valid())
+    {
+        // Prevent new requests.
+        pager->setAcceptNewDatabaseRequests(false);
+
+        // Stop all database threads, wake their queues,
+        // and wait for their termination.
+        pager->cancel();
+
+        // Now it is safe to clear pager-owned data.
+        pager->clear();
+    }
+}
 void OpenCOVER::handleEvents(int type, int state, int code)
 {
     switch (type)

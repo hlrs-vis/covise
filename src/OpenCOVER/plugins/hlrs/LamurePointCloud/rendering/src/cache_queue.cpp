@@ -38,7 +38,11 @@ is_node_indexed(const model_t model_id, const node_t node_id) {
     std::lock_guard<std::mutex> lock(mutex_);
 
     assert(initialized_);
-    assert(model_id < num_models_);
+
+    // Model not yet loaded - return NOT_INDEXED instead of asserting
+    if (model_id >= num_models_) {
+        return query_result::NOT_INDEXED;
+    }
 
     query_result result = query_result::NOT_INDEXED;
 

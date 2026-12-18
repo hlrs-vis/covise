@@ -47,8 +47,21 @@ controller::~controller()
     }
     gpu_contexts_.clear();
 }
+void controller::shutdownThreads()
+{
 
-controller *controller::get_instance()
+    for (auto &cut_update_pool_it : cut_update_pools_)
+    {
+        cut_update_pool *pool = cut_update_pool_it.second;
+        if (pool != nullptr)
+        {
+            delete pool;
+            pool = nullptr;
+        }
+    }
+    cut_update_pools_.clear();
+}
+    controller *controller::get_instance()
 {
     if(!is_instanced_)
     {

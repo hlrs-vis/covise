@@ -2976,18 +2976,32 @@ void LamureRenderer::syncHudCameras()
     }
 }
 
+void LamureRenderer::preShutdown()
+{
+    // Wait for pools to drain before shutdown to avoid races
+    if (auto *ctrl = lamure::ren::controller::get_instance())
+    {
+        // if (m_osg_camera.valid() && m_osg_camera->getGraphicsContext() && m_osg_camera->getGraphicsContext()->getState()) {
+        //     lamure::context_t ctx = m_osg_camera->getGraphicsContext()->getState()->getContextID();
+        //     ctrl->wait_for_idle(ctx);
+        // }
+        ctrl->shutdown_pools();
+    }
+}
 void LamureRenderer::shutdown()
 {
     detachCallbacks();
 
     // Wait for pools to drain before shutdown to avoid races
-    if (auto* ctrl = lamure::ren::controller::get_instance()) {
-        //if (m_osg_camera.valid() && m_osg_camera->getGraphicsContext() && m_osg_camera->getGraphicsContext()->getState()) {
-        //    lamure::context_t ctx = m_osg_camera->getGraphicsContext()->getState()->getContextID();
-        //    ctrl->wait_for_idle(ctx);
-        //}
+    if (auto *ctrl = lamure::ren::controller::get_instance())
+    {
+        // if (m_osg_camera.valid() && m_osg_camera->getGraphicsContext() && m_osg_camera->getGraphicsContext()->getState()) {
+        //     lamure::context_t ctx = m_osg_camera->getGraphicsContext()->getState()->getContextID();
+        //     ctrl->wait_for_idle(ctx);
+        // }
         ctrl->shutdown_pools();
     }
+
     if (auto* cache = lamure::ren::ooc_cache::get_instance()) {
         cache->wait_for_idle();
         cache->shutdown_pool();
@@ -3058,7 +3072,7 @@ void LamureRenderer::shutdown()
     m_dispatch_geometry = nullptr;
     m_frustum_geometry = nullptr;
     m_osg_camera = nullptr;
-
+    lamure::ren::controller::get_instance()->shutdownThreads();
     lamure::ren::controller::destroy_instance();
     lamure::ren::ooc_cache::destroy_instance();
     lamure::ren::cut_database::destroy_instance();

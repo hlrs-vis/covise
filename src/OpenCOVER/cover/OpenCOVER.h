@@ -108,6 +108,8 @@ public:
         return exitFlag;
     }
     static OpenCOVER *instance();
+
+    void shutdownPager();
     void handleEvents(int type, int state, int code);
     coHud *hud = nullptr;
     double beginAppTraversal;

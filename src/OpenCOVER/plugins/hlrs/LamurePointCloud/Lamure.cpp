@@ -146,18 +146,40 @@ Lamure::~Lamure()
 {
     logInfo("LamurePlugin::~LamurePlugin");
 
+    opencover::cover->getObjectsRoot()->removeChild(m_lamure_grp);
+    m_lamure_grp = nullptr;
+    opencover::coVRFileManager::instance()->unregisterFileHandler(&handler);
+
     if (m_edit_tool)
         m_edit_tool->disable();
 
     if (m_renderer) {
         if (m_lamure_grp)
             m_renderer->destroyEditBrushNode(m_lamure_grp.get());
+
+        // Activate OpenGL context before cleaning up Lamure resources
+        // Lamure cleanup involves OpenGL operations that require an active context
+        osg::GraphicsContext* activeContext = nullptr;
+        osgViewer::Viewer::Contexts contexts;
+        if (opencover::VRViewer::instance()) {
+            opencover::VRViewer::instance()->getContexts(contexts);
+            if (!contexts.empty()) {
+                activeContext = contexts[0];
+                if (activeContext && activeContext->valid()) {
+                    activeContext->makeCurrent();
+                }
+            }
+        }
+
+        m_renderer->preShutdown();
         m_renderer->shutdown();
+
+        // Release the OpenGL context after cleanup
+        if (activeContext && activeContext->valid()) {
+            activeContext->releaseContext();
+        }
     }
 
-    opencover::cover->getObjectsRoot()->removeChild(m_lamure_grp);
-    m_lamure_grp = nullptr;
-    opencover::coVRFileManager::instance()->unregisterFileHandler(&handler);
     plugin = nullptr;
 }
 
