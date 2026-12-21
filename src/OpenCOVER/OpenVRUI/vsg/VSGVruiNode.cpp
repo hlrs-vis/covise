@@ -170,7 +170,7 @@ void VSGVruiNode::removeAllParents()
     }
     else
     {
-        cerr << "undefined VSGVruiNode::removeAllParents()" << endl;
+        //cerr << "undefined VSGVruiNode::removeAllParents()" << endl;
     }
     
 }

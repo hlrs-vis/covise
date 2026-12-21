@@ -10,6 +10,8 @@
 #include <vsg/all.h>
 
 #include <cassert>
+#include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstring>
 #include <cstdlib>
@@ -37,6 +39,8 @@
 #include "ui/Group.h"
 #include "ui/Menu.h"
 #include "ui/Owner.h"
+#include <ViveConfig/file.h>
+#include <ViveConfig/array.h>
 #include <config/CoviseConfig.h>
 #include <net/covise_host.h>
 #include <net/message.h>
@@ -1727,33 +1731,28 @@ const FileHandler *vvFileManager::findFileHandler(const char *pathname)
         extensions.push_back(extension);
     }
 
+    vive::config::File filetypes("filetypes");
+    const auto plugins = filetypes.entries("plugin");
+
     for (auto extension: extensions)
     {
+        std::string lowerext(extension);
+        std::transform(lowerext.begin(), lowerext.end(), lowerext.begin(),
+            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         for (FileHandlerList::iterator it = fileHandlerList.begin();
                 it != fileHandlerList.end();
                 ++it)
         {
-            if (!strcasecmp(extension, (*it)->extension))
+            if (lowerext == (*it)->extension)
                 return *it;
         }
 
-        size_t extlen = strlen(extension);
-        char *cEntry = new char[40 + extlen];
-        char *lowerExt = new char[extlen + 1];
-        for (size_t i = 0; i < extlen; i++)
+        for (const auto &plugin: plugins)
         {
-            lowerExt[i] = tolower(extension[i]);
-            if (lowerExt[i] == '.')
-                lowerExt[i] = '_';
-        }
-        lowerExt[extlen] = '\0';
+            auto exts = filetypes.array<std::string>("plugin", plugin)->value();
+            if (std::find(exts.begin(), exts.end(), lowerext) == exts.end())
+                continue;
 
-        sprintf(cEntry, "VIVE.FileManager.FileType:%s", lowerExt);
-        string plugin = coCoviseConfig::getEntry("plugin", cEntry);
-        delete[] cEntry;
-        delete[] lowerExt;
-        if (plugin.size() > 0)
-        { // load the appropriate plugin and give it another try
             vvPluginList::instance()->addPlugin(plugin.c_str());
             for (FileHandlerList::iterator it = fileHandlerList.begin();
                     it != fileHandlerList.end();
