@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(vive_viewport_tests LANGUAGES CXX)
+enable_testing()
+add_executable(viewport_rect_test viewport_rect_test.cpp)
+target_compile_features(viewport_rect_test PRIVATE cxx_std_14)
+add_test(NAME viewport_rect COMMAND viewport_rect_test)
