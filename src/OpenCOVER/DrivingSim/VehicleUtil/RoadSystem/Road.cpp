@@ -1803,7 +1803,7 @@ osg::Group *Road::createRoadGroup(bool tessellateBatters, bool tessellateObjects
                  }*/
                     roadTexCoords->push_back(osg::Vec2((s - texLengthOffset) / texlength, 0.5 + (disLeft - texWidthOffset) / texwidth));
 
-                    roadMarks->push_back(osg::Vec4(-markLeft->getWidth() / width, -markRight->getWidth() / width, -markTypeLeft - (markLeft->getColor() * 1000.0), -markTypeRight - (getPriority() * 100.0) - (markRight->getColor() * 1000.0)));
+                    roadMarks->push_back(osg::Vec4(-markLeft->getWidth() / width, -markRight->getWidth() / width, -markTypeLeft - (float(markLeft->getColor()) * 1000.0), -int(markTypeRight) - (getPriority() * 100.0) - (float(markRight->getColor()) * 1000.0)));
                     roadVertices->push_back(osg::Vec3(pointRight.x(), pointRight.y(), pointRight.z()));
                     roadNormals->push_back(osg::Vec3(pointRight.nx(), pointRight.ny(), pointRight.nz()));
                     /*if(crg_surface) {
@@ -1811,7 +1811,7 @@ osg::Group *Road::createRoadGroup(bool tessellateBatters, bool tessellateObjects
                  roadBinormals->push_back(osg::Vec3(binormalRight.x(), binormalRight.y(), binormalRight.z()));
                  }*/
                     roadTexCoords->push_back(osg::Vec2((s - texLengthOffset) / texlength, 0.5 + (disRight - texWidthOffset) / texwidth));
-                    roadMarks->push_back(osg::Vec4(markLeft->getWidth() / width, markRight->getWidth() / width, markTypeLeft + (markLeft->getColor() * 1000.0), markTypeRight + (getPriority() * 100.0) + (markRight->getColor() * 1000.0)));
+                    roadMarks->push_back(osg::Vec4(markLeft->getWidth() / width, markRight->getWidth() / width, int(markTypeLeft) + (float(markLeft->getColor()) * 1000.0), int(markTypeRight) + (getPriority() * 100.0) + (float(markRight->getColor()) * 1000.0)));
 
                     numVertsLane += 2;
 

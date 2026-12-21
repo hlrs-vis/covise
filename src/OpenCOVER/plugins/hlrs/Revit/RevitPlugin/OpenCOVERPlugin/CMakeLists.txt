@@ -60,7 +60,7 @@ SettingsDialog.cs
 SettingsDialog.Designer.cs
 SettingsDialog.resx
 )
-set_property(TARGET OpenCOVERPlugin PROPERTY VS_DOTNET_TARGET_FRAMEWORK "net8.0-windows")
+set_property(TARGET OpenCOVERPlugin PROPERTY VS_DOTNET_TARGET_FRAMEWORK "net.10-windows")
 #set_property(TARGET OpenCOVERPlugin PROPERTY WIN32_EXECUTABLE TRUE)
 
 set_property(TARGET OpenCOVERPlugin PROPERTY VS_DOTNET_REFERENCES

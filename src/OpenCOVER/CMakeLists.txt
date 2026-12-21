@@ -138,34 +138,8 @@ ADD_SUBDIRECTORY(createPagedLOD)
 ADD_SUBDIRECTORY(tileCitygml)
 ADD_SUBDIRECTORY(fixLOD)
 ADD_SUBDIRECTORY(plugins)
-ADD_SUBDIRECTORY(ManagedOpenCOVER)
-ADD_SUBDIRECTORY(Sur40COVER)
 ADD_SUBDIRECTORY(utils)
 ADD_SUBDIRECTORY(geodata)
 
 INSTALL(FILES "../../cmake/FindCOVER.cmake" DESTINATION
     "${CMAKE_INSTALL_LIBDIR}/cmake/cover/" RENAME "cover-config.cmake")
-
-# IF(MSVC)
-  # ADD_SUBDIRECTORY(ManagedOpenCOVER)
-  # ADD_SUBDIRECTORY(SurfaceCOVER)
-# ENDIF(MSVC)
-
-# TODO: handle the following the "cmake way"
-#
-# QMAKE_EXTRA_TARGETS *= bundle opencoverapp
-
-# bundle.depends = opencoverapp
-
-# opencoverapp.depends = main plugins always_out_of_date
-# opencoverapp.target = $$COVISEDIR/$$COVISE_ARCHSUFFIX/Applications/OpenCOVER.app
-# opencoverapp.commands = $(RM) -r "$@" \
-# && mkdir -p $$COVISEDIR/$$COVISE_ARCHSUFFIX/Applications \
-    # && cp -HR $$BINDESTDIR/Renderer/OpenCOVER.app "$@" \
-    # && mkdir -p "$@"/Contents/Resources \
-    # && cp -HR $$COVISEDIR/share/covise/icons $$COVISEDIR/share/covise/fonts $$COVISEDIR/config "$@"/Contents/Resources \
-    # && mkdir -p "$@"/Contents/PlugIns \
-    # && cp -HR ${OPENSCENEGRAPH_LIBPATH}/osgPlugins-2.9.7/* "$@"/Contents/PlugIns/ \
-    # && cp -HR $$COVISEDIR/$$COVISE_ARCHSUFFIX/lib/OpenCOVER/plugins/* "$@"/Contents/PlugIns/ \
-    # && ${COVISEDIR}/../common/mkspecs/makebundle.sh "$@"
-
