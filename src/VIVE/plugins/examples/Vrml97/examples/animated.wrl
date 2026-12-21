@@ -1,0 +1,19 @@
+#VRML V2.0 utf8
+WorldInfo { title "VIVE VRML smoke test" }
+Viewpoint { description "Front" position 0 1 8 }
+DirectionalLight { direction -1 -1 -2 intensity 0.8 }
+DEF Rotor Transform {
+  children [
+    Shape {
+      appearance Appearance { material Material { diffuseColor 0.2 0.65 0.9 } }
+      geometry Box { size 2 1 1 }
+    }
+  ]
+}
+DEF Clock TimeSensor { cycleInterval 4 loop TRUE }
+DEF Spin OrientationInterpolator {
+  key [ 0, 0.5, 1 ]
+  keyValue [ 0 1 0 0, 0 1 0 3.141593, 0 1 0 6.283186 ]
+}
+ROUTE Clock.fraction_changed TO Spin.set_fraction
+ROUTE Spin.value_changed TO Rotor.set_rotation
