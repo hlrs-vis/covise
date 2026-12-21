@@ -7,6 +7,7 @@
 
 
 #include <math.h>
+#include <cmath>
 #include <cstdlib>
 #include <array>
 
@@ -49,6 +50,9 @@
 #include <vsg/utils/LineSegmentIntersector.h>
 #include <vsg/utils/ComputeBounds.h>
 #include <vsg/state/material.h>
+#include <vsg/utils/GraphicsPipelineConfigurator.h>
+#include <vsg/nodes/VertexIndexDraw.h>
+#include <vsg/nodes/StateGroup.h>
 #include <vsg/ui/KeyEvent.h>
 
 #include <boost/algorithm/string/predicate.hpp>
@@ -58,6 +62,73 @@ using namespace vrui;
 using covise::coCoviseConfig;
 
 vvNavigationManager *vvNavigationManager::s_instance = NULL;
+
+static vsg::ref_ptr<vsg::Node> createRotationPointSphere(float radius)
+{
+    auto support = vvPluginSupport::instance();
+    auto pipeline = vsg::GraphicsPipelineConfigurator::create(support->getOrCreatePhongShaderSet());
+    if (support->options)
+        pipeline->assignInheritedState(support->options->inheritedState);
+
+    auto material = vsg::PhongMaterialValue::create();
+    material->value().specular = vsg::vec4(1, 1, 1, 1);
+    material->value().diffuse = vsg::vec4(1, 0, 0, 1);
+    pipeline->assignDescriptor("material", material);
+
+    constexpr unsigned int rings = 16;
+    constexpr unsigned int segments = 32;
+    constexpr float pi = 3.14159265358979323846f;
+    constexpr unsigned int vertexCount = (rings + 1) * (segments + 1);
+    auto vertices = vsg::vec3Array::create(vertexCount);
+    auto normals = vsg::vec3Array::create(vertexCount);
+    auto colors = vsg::vec4Array::create(1);
+    (*colors)[0].set(1, 1, 1, 1);
+    for (unsigned int ring = 0; ring <= rings; ++ring)
+    {
+        float theta = pi * ring / rings;
+        for (unsigned int segment = 0; segment <= segments; ++segment)
+        {
+            float phi = 2 * pi * segment / segments;
+            unsigned int index = ring * (segments + 1) + segment;
+            vsg::vec3 normal(std::sin(theta) * std::cos(phi), std::sin(theta) * std::sin(phi), std::cos(theta));
+            (*normals)[index] = normal;
+            (*vertices)[index] = normal * radius;
+        }
+    }
+
+    auto indices = vsg::ushortArray::create(rings * segments * 6);
+    unsigned int index = 0;
+    for (unsigned int ring = 0; ring < rings; ++ring)
+    {
+        for (unsigned int segment = 0; segment < segments; ++segment)
+        {
+            unsigned short a = ring * (segments + 1) + segment;
+            unsigned short b = a + segments + 1;
+            (*indices)[index++] = a;
+            (*indices)[index++] = b;
+            (*indices)[index++] = b + 1;
+            (*indices)[index++] = a;
+            (*indices)[index++] = b + 1;
+            (*indices)[index++] = a + 1;
+        }
+    }
+
+    vsg::DataList arrays;
+    pipeline->assignArray(arrays, "vsg_Vertex", VK_VERTEX_INPUT_RATE_VERTEX, vertices);
+    pipeline->assignArray(arrays, "vsg_Normal", VK_VERTEX_INPUT_RATE_VERTEX, normals);
+    pipeline->assignArray(arrays, "vsg_Color", VK_VERTEX_INPUT_RATE_INSTANCE, colors);
+    pipeline->init();
+
+    auto draw = vsg::VertexIndexDraw::create();
+    draw->assignArrays(arrays);
+    draw->assignIndices(indices);
+    draw->indexCount = index;
+    draw->instanceCount = 1;
+    auto stateGroup = vsg::StateGroup::create();
+    pipeline->copyTo(stateGroup, support->options ? support->options->sharedObjects : vsg::ref_ptr<vsg::SharedObjects>{});
+    stateGroup->addChild(draw);
+    return stateGroup;
+}
 
 static float mouseX()
 {
@@ -170,26 +241,8 @@ void vvNavigationManager::init()
 
 
 
-    vsg::GeometryInfo geomInfo;
-    geomInfo.position = vsg::vec3(0, 0, 0);
-    geomInfo.dx.set(radius, 0.0f, 0.0f);
-    geomInfo.dy.set(0.0f, radius, 0.0f);
-    geomInfo.dz.set(0.0f, 0.0f, radius);
-
-    vsg::StateInfo stateInfo;
-    stateInfo.lighting = true;
-
-    vvPluginSupport::instance()->builder->shaderSet = vsg::createPhongShaderSet(vvPluginSupport::instance()->options);
-    if (auto& materialBinding = vvPluginSupport::instance()->builder->shaderSet->getDescriptorBinding("material"))
-    {
-        auto mat = vsg::PhongMaterialValue::create();
-        mat->value().specular = vsg::vec4(1, 1, 1, 1);
-        mat->value().diffuse = vsg::vec4(1, 0, 0, 1);
-        materialBinding.data = mat;
-    }
-
     rotPoint = vsg::MatrixTransform::create();
-    rotPoint->addChild(vvPluginSupport::instance()->builder->createSphere(geomInfo,stateInfo));
+    rotPoint->addChild(createRotationPointSphere(radius));
     setRotationPointVisible(rotationPointVisible);
 
     setNavMode(XForm);

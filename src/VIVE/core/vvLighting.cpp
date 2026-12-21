@@ -38,7 +38,9 @@
 #include <vsg/maths/mat4.h>
 #include <vsg/nodes/MatrixTransform.h>
 #include <vsg/lighting/PointLight.h> 
+#include <vsg/lighting/DirectionalLight.h>
 #include <vsg/lighting/SpotLight.h> 
+#include <algorithm>
 #include <iostream>
 
 #include <ui/Button.h>
@@ -135,7 +137,7 @@ void vvLighting::initSunLight()
           0.3f, 0.3f, 0.3f
         },
         { // position
-          0.0, -10000.0, 10000.0, 1.0
+          0.0, -10000.0, 10000.0, 0.0
         },
         { // Spot: x,y,z,expo,angle
           0.0, 0.0, -1.0, 0.0, 180.0
@@ -197,7 +199,7 @@ void vvLighting::initLampLight()
           0.2f, 0.2f, 0.2f
         },
         { // position
-          0.0f, -1.0f, 0.0f, 1.0f
+          0.0f, 0.0f, 0.0f, 1.0f
         },
         { // Spot: x,y,z,expo,angle
           0.0f, 1.0f, 0.0f, 1.0f, 30.0f
@@ -269,124 +271,64 @@ void vvLighting::initOtherLight()
 vsg::ref_ptr<vsg::Light>
 vvLighting::createLightSource(const char *configName, const LightDef &def, bool force)
 {
-    vsg::ref_ptr<vsg::Light> light = NULL;
+    const std::string base = std::string("VIVE.Lights.") + configName + ".";
+    const bool diffuse = coCoviseConfig::isOn(base + "Diffuse", false);
+    const bool position = coCoviseConfig::isOn(base + "Position", false);
+    const bool spot = coCoviseConfig::isOn(base + "Spot", false);
+    if (!force && !diffuse && !position && !spot &&
+        !coCoviseConfig::isOn(base + "Ambient", false) &&
+        !coCoviseConfig::isOn(base + "Specular", false))
+        return {};
 
-    char *configEntry = new char[128]; // hope it won't ever be bigger
-    strcpy(configEntry, "VIVE.Lights.");
-    strcat(configEntry, configName);
-    strcat(configEntry, ".");
-    char *configBase = configEntry + strlen(configEntry);
-
-    strcpy(configBase, "Specular");
-    bool specOn = coCoviseConfig::isOn(configEntry, false);
-
-    strcpy(configBase, "Diffuse");
-    bool diffOn = coCoviseConfig::isOn(configEntry, false);
-
-    strcpy(configBase, "Ambient");
-    bool ambiOn = coCoviseConfig::isOn(configEntry, false);
-
-    strcpy(configBase, "Position");
-    bool posiOn = coCoviseConfig::isOn(configEntry, false);
-
-    strcpy(configBase, "Spot");
-    bool spotOn = coCoviseConfig::isOn(configEntry, false);
-
-    // if any of these is set - do it
-    if (specOn || diffOn || ambiOn || posiOn || force)
-    {
-        //fprintf(stderr, "creating light %s\n", configName);
-        float x, y, z, w, r, g, b, expo, angle;
-
-        auto pointLight = vsg::PointLight::create();
-
-        pointLight->name = configName;
-        pointLight->color.set(1.0f, 1.0f, 1.0f);
-        pointLight->intensity = static_cast<float>(1.0);
-        pointLight->position.set(static_cast<float>(def.pos.x), static_cast<float>(def.pos.y), static_cast<float>(def.pos.z));
-        pointLight->radius = 1E20;
-        //pointLight->intensity *= pointLight->radius;
-        light = pointLight;
-       /* vsg::Light* vsgLight = new vsg::Light();
-        light->setLight(osgLight);
-
-        osgLight->setName(configName);
-        light->setName(configName);*/
-
-        // read all colors here - we'll save the values for the specular color
-        // somewhere else if specular is off
-
-        // TODO coConfig:vector
-        if (specOn)
-        {
-            strcpy(configBase, "Specular");
-            r = coCoviseConfig::getFloat("r", configEntry, 0.0f);
-            g = coCoviseConfig::getFloat("g", configEntry, 0.0f);
-            b = coCoviseConfig::getFloat("b", configEntry, 0.0f);
-           // ((osg::Light *)light->getLight())->setSpecular(vsg::vec4(r, g, b, 1));
-        }
-       // else
-           // ((osg::Light *)light->getLight())->setSpecular(vsg::vec4(def.spec.r, def.spec.g, def.spec.b, 1));
-
-        if (diffOn)
-        {
-            strcpy(configBase, "Diffuse");
-            r = coCoviseConfig::getFloat("r", configEntry, 0.0f);
-            g = coCoviseConfig::getFloat("g", configEntry, 0.0f);
-            b = coCoviseConfig::getFloat("b", configEntry, 0.0f);
-           // ((osg::Light *)light->getLight())->setDiffuse(vsg::vec4(r, g, b, 1));
-        }
-       // else
-          //  ((osg::Light *)light->getLight())->setDiffuse(vsg::vec4(def.diff.r, def.diff.g, def.diff.b, 1));
-
-        if (ambiOn)
-        {
-            strcpy(configBase, "Ambient");
-            r = coCoviseConfig::getFloat("r", configEntry, 0.0f);
-            g = coCoviseConfig::getFloat("g", configEntry, 0.0f);
-            b = coCoviseConfig::getFloat("b", configEntry, 0.0f);
-           // ((osg::Light *)light->getLight())->setAmbient(vsg::vec4(r, g, b, 1));
-        }
-       // else
-           // ((osg::Light *)light->getLight())->setAmbient(vsg::vec4(def.amb.r, def.amb.g, def.amb.b, 1));
-
-        w = 1.0;
-        if (posiOn)
-        {
-            strcpy(configBase, "Position");
-            x = coCoviseConfig::getFloat("x", configEntry, 0.0f);
-            y = coCoviseConfig::getFloat("y", configEntry, 0.0f);
-            z = coCoviseConfig::getFloat("z", configEntry, 0.0f);
-            w = coCoviseConfig::getFloat("w", configEntry, 1.0f);
-           // ((osg::Light *)light->getLight())->setPosition(vsg::vec4(x, y, z, w));
-        }
-        else
-        {
-          //  ((osg::Light *)light->getLight())->setPosition(vsg::vec4(def.pos.x, def.pos.y, def.pos.z, def.pos.w));
-        }
-
-        if (spotOn)
-        {
-            strcpy(configBase, "Spot");
-            x = coCoviseConfig::getFloat("x", configEntry, 0.0f);
-            y = coCoviseConfig::getFloat("y", configEntry, 0.0f);
-            z = coCoviseConfig::getFloat("z", configEntry, 0.0f);
-            expo = coCoviseConfig::getFloat("expo", configEntry, 0.0f);
-            angle = coCoviseConfig::getFloat("angle", configEntry, 0.0f);
-          /*  ((osg::Light*)light->getLight())->setDirection(vsg::vec3(x, y, z));
-            ((osg::Light *)light->getLight())->setSpotExponent(expo);
-            ((osg::Light *)light->getLight())->setSpotCutoff(angle);*/
-        }
-        else
-        {
-           /* ((osg::Light*)light->getLight())->setDirection(vsg::vec3(def.spot.x, def.spot.y, def.spot.z));
-            ((osg::Light *)light->getLight())->setSpotExponent(def.spot.expo);
-            ((osg::Light *)light->getLight())->setSpotCutoff(def.spot.angle);*/
-        }
+    vsg::dvec3 pos(def.pos.x, def.pos.y, def.pos.z);
+    double w = def.pos.w;
+    if (position) {
+        const auto key = base + "Position";
+        pos.set(coCoviseConfig::getFloat("x", key.c_str(), def.pos.x),
+                coCoviseConfig::getFloat("y", key.c_str(), def.pos.y),
+                coCoviseConfig::getFloat("z", key.c_str(), def.pos.z));
+        w = coCoviseConfig::getFloat("w", key.c_str(), def.pos.w);
     }
-
-    delete[] configEntry;
-
+    vsg::ref_ptr<vsg::Light> light;
+    if (def.spot.angle > 0 && def.spot.angle < 180) {
+        auto lamp = vsg::SpotLight::create();
+        lamp->position = pos;
+        lamp->direction.set(def.spot.x, def.spot.y, def.spot.z);
+        double angle = def.spot.angle;
+        if (spot) {
+            const auto key = base + "Spot";
+            lamp->direction.set(coCoviseConfig::getFloat("x", key.c_str(), def.spot.x),
+                                coCoviseConfig::getFloat("y", key.c_str(), def.spot.y),
+                                coCoviseConfig::getFloat("z", key.c_str(), def.spot.z));
+            angle = coCoviseConfig::getFloat("angle", key.c_str(), def.spot.angle);
+        }
+        if (vsg::length(lamp->direction) == 0) lamp->direction.set(0, 1, 0);
+        lamp->direction = vsg::normalize(lamp->direction);
+        angle = std::max(1.0, std::min(89.0, angle));
+        lamp->innerAngle = vsg::radians(angle * 0.75);
+        lamp->outerAngle = vsg::radians(angle);
+        lamp->radius = 1e20;
+        light = lamp;
+    } else if (w == 0) {
+        auto sun = vsg::DirectionalLight::create();
+        // The configured vector points toward the source.
+        sun->direction = vsg::length(pos) > 0 ? -vsg::normalize(pos) : vsg::dvec3(0, 1, -1);
+        light = sun;
+    } else {
+        auto point = vsg::PointLight::create();
+        point->position = pos;
+        point->radius = 1e20;
+        light = point;
+    }
+    light->name = configName;
+    light->color.set(def.diff.r, def.diff.g, def.diff.b);
+    if (diffuse) {
+        const auto key = base + "Diffuse";
+        light->color.set(coCoviseConfig::getFloat("r", key.c_str(), def.diff.r),
+                         coCoviseConfig::getFloat("g", key.c_str(), def.diff.g),
+                         coCoviseConfig::getFloat("b", key.c_str(), def.diff.b));
+    }
+    light->intensity = 1.0f;
     return light;
 }
 
@@ -400,6 +342,11 @@ int vvLighting::addLight(vsg::ref_ptr<vsg::Light>& ls, vsg::Group *parent, vsg::
     if (!root)
         root = vvSceneGraph::instance()->getScene();
     lightList.push_back(Light(ls, root));
+    auto &entry = lightList.back();
+    entry.parent = parent;
+    entry.visibility = vsg::Switch::create();
+    entry.visibility->addChild(true, ls);
+    parent->addChild(entry.visibility);
 
    /* osg::Light* light = ls->getLight();
     if (!light)
@@ -441,8 +388,6 @@ int vvLighting::addLight(vsg::ref_ptr<vsg::Light>& ls, vsg::Group *parent, vsg::
     }
    // light->setLightNum(lightList.size() - 1);
 
-    parent->addChild(ls);
-
     switchLight(ls, true);
 
     return (int)lightList.size();
@@ -450,38 +395,20 @@ int vvLighting::addLight(vsg::ref_ptr<vsg::Light>& ls, vsg::Group *parent, vsg::
 
 vsg::Light *vvLighting::removeLight(vsg::Light *ls)
 {
-    fprintf(stderr, "remove light: %p\n", ls);
-    for (unsigned int i = 0; i < lightList.size(); i++)
-    {
-       /* if (lightList[i].source == ls)
-        {
-            switchLight(ls, false);
-            if (ls->getNumParents())
-            {
-                vsg::Group *parent = ls->getParent(0);
-                if (parent)
-                {
-                    parent->removeChild(ls);
-                }
-            }
-
-            if (lightList.size() > i + 1)
-            {
-                lightList[i] = lightList[lightList.size() - 1];
-                lightList.pop_back();
-                osg::Light *light = lightList[i].source->getLight();
-                light->setLightNum(i);
-            }
-            else
-            {
-                lightList.pop_back();
-            }
-
-            return ls;
-        }*/
+    auto it = std::find_if(lightList.begin(), lightList.end(),
+        [ls](const Light &entry) { return entry.source.get() == ls; });
+    if (it == lightList.end()) return nullptr;
+    if (it->parent) {
+        auto &children = it->parent->children;
+        children.erase(std::remove_if(children.begin(), children.end(),
+            [&it](const vsg::ref_ptr<vsg::Node> &child) { return child.get() == it->visibility.get(); }), children.end());
     }
-
-    return NULL;
+    for (auto mIt = m.begin(); mIt != m.end();) {
+        if (mIt->second == ls) mIt = m.erase(mIt);
+        else ++mIt;
+    }
+    lightList.erase(it);
+    return ls;
 }
 
 void vvLighting::initMenu()
@@ -520,10 +447,6 @@ void vvLighting::initMenu()
         headlightState = state;
         switchLight(headlight, headlightState);
 
-        // always enable it for menu
-        switchLight(headlight, true, vvSceneGraph::instance()->getMenuGroup());
-        switchLight(headlight, true, vvSceneGraph::instance()->getMenuGroup());
-        switchLight(headlight, true, vvSceneGraph::instance()->getMenuGroup());
     });
 
     if (light1 || light2)
@@ -582,39 +505,14 @@ void vvLighting::switchOtherLights(bool on)
 
 vsg::Light *vvLighting::switchLight(vsg::Light *ls, bool on, vsg::Node *limitToBranch)
 {
-    for (unsigned int i = 0; i < lightList.size(); i++)
-    {
-        /*if (lightList[i].source == ls)
-        {
-            osg::StateAttribute::Values value = osg::StateAttribute::OFF;
-            if (on)
-            {
-                value = osg::StateAttribute::ON;
-            }
-
-            if (!limitToBranch)
-                lightList[i].on = on;
-            vsg::ref_ptr<vsg::Node> root = limitToBranch;
-            if (!root.get())
-                root = lightList[i].root;
-            if (root.get())
-            {
-                osg::Light *light = ls->getLight();
-                osg::StateSet *stateset = root->getOrCreateStateSet();
-                stateset->setAttributeAndModes(light, value);
-
-                //	    // disable lights in menu branch except menulight
-                //	    if (lightList[i].source != menulight)
-                //	    {
-                //	    	osg::StateSet *menustateset = vvSceneGraph::instance()->getMenuGroup()->getOrCreateStateSet();
-                //			menustateset->setAttributeAndModes(light, osg::StateAttribute::OFF);
-                //	    }
-            }
-
-            return ls;
-        }*/
-    }
-    return NULL;
+    // Each registered light has a single scene-graph attachment.
+    if (limitToBranch) return nullptr;
+    auto it = std::find_if(lightList.begin(), lightList.end(),
+        [ls](const Light &entry) { return entry.source.get() == ls; });
+    if (it == lightList.end()) return nullptr;
+    it->on = on;
+    it->visibility->setAllChildren(on);
+    return ls;
 }
 
 bool vvLighting::isLightEnabled(size_t ln) const

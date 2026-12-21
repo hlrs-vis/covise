@@ -75,6 +75,7 @@ SET(VIVE_HEADERS
   vvTui.h
   vvTUIListener.h
   vvViewer.h
+  vvViewportRect.h
   vvVIVE.h
   vvVIVEConfig.h
   vvVrbMenu.h

@@ -24,15 +24,13 @@ namespace vive
     private:
         static vvWindows* s_instance;
 
-        int* origVSize, * origHSize;
+        std::vector<int> origVSize, origHSize;
         std::vector<int> oldWidth, oldHeight; // detect resized windows
         std::vector<int> origWidth, origHeight; // detect resized windows
-        std::vector<float> aspectRatio;
 
         bool createWin(int i);
         bool destroyWin(int i);
 
-        bool _firstTimeEmbedded;
         bool m_fullscreen = false;
         ui::Button* m_fullScreenButton = nullptr;
 
@@ -53,11 +51,11 @@ namespace vive
 
         void setOrigVSize(int win, int size)
         {
-            origVSize[win] = size;
+            if (win >= 0 && static_cast<size_t>(win) < origVSize.size()) origVSize[win] = size;
         };
         void setOrigHSize(int win, int size)
         {
-            origHSize[win] = size;
+            if (win >= 0 && static_cast<size_t>(win) < origHSize.size()) origHSize[win] = size;
         };
 
         static vvWindows* instance();

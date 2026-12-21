@@ -26,7 +26,7 @@
 #include <util/coTimer.h>
 #endif
 
-//#include "vvPluginMenu.h"
+#include "vvPluginMenu.h"
 #include "vvConfig.h"
 #include <vsg/app/Viewer.h>
 
@@ -125,7 +125,7 @@ vvPluginList::~vvPluginList()
 {
     for (int d=0; d<NumPluginDomains; ++d)
         unloadAllPlugins(static_cast<PluginDomain>(d));
-  //  delete vvPluginMenu::instance();
+    vvPluginMenu::destroy();
     singleton = NULL;
 }
 
@@ -222,11 +222,11 @@ void vvPluginList::loadDefault()
     }
 
     std::vector<std::string> plugins;
-    std::vector<bool> addToMenu;
     if (const char *env = getenv("VIVE_PLUGINS"))
     {
         plugins = split(env, ':');
-        addToMenu.push_back(true);
+        for (const auto &name : plugins)
+            vvPluginMenu::instance()->addEntry(name, getPlugin(name.c_str()));
     }
 
     coCoviseConfig::ScopeEntries pluginNames = coCoviseConfig::getScopeEntries("VIVE.Plugin");
@@ -236,11 +236,7 @@ void vvPluginList::loadDefault()
         if (coCoviseConfig::isOn("menu", entryName, false))
         {
             vvPlugin *m = getPlugin(pluginName.first.c_str());
-         //   vvPluginMenu::instance()->addEntry(pluginName.first, m);
-            auto it = std::find(plugins.begin(), plugins.end(), std::string(entryName));
-            if (it != plugins.end()) {
-                addToMenu[it-plugins.begin()] = false;
-            }
+            vvPluginMenu::instance()->addEntry(pluginName.first, m);
         }
 
         if (coCoviseConfig::isOn(entryName, false))
@@ -251,15 +247,6 @@ void vvPluginList::loadDefault()
     if (!vvConfig::instance()->viewpointsFile.empty())
     {
         plugins.push_back("ViewPoint");
-    }
-
-    for (size_t i=0; i<addToMenu.size(); ++i)
-    {
-        if (addToMenu[i])
-        {
-            vvPlugin *m = getPlugin(plugins[i].c_str());
- //           vvPluginMenu::instance()->addEntry(plugins[i], m);
-        }
     }
 
     auto browserDefaultUrl = getenv("COVISE_BROWSER_INIT_URL");
@@ -572,7 +559,7 @@ void vvPluginList::init()
 {
     std::vector<vvPlugin *> failed;
 
-  //  vvPluginMenu::instance()->init();
+    vvPluginMenu::instance()->init();
     for (PluginMap::iterator it = m_plugins.begin();
          it != m_plugins.end();)
     {
@@ -738,5 +725,5 @@ void vvPluginList::expandBoundingSphere(vsg::BoundingSphere &bs) const
 void vvPluginList::updateState()
 {
     //vvTui::instance()->updateState();
-    //vvPluginMenu::instance()->updateState();
+    vvPluginMenu::instance()->updateState();
 }

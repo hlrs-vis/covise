@@ -3,16 +3,19 @@
 
 #include <vector>
 #include <string>
+#include <vsg/ui/KeyEvent.h>
 
 namespace vive
 {
 class MSEventHandler/* : public osgGA::GUIEventHandler*/
 {
 public:
-    MSEventHandler();
+    explicit MSEventHandler(bool useDeviceInput = true);
     ~MSEventHandler();
 
     bool update();
+    void handle(vsg::KeyPressEvent &event);
+    void handle(vsg::KeyReleaseEvent &event);
    // virtual bool handle(const osgGA::GUIEventAdapter &ea, osgGA::GUIActionAdapter &);
 
 protected:

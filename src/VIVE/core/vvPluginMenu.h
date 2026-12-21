@@ -30,6 +30,7 @@ class vvPluginMenu: public ui::Owner
 {
 public:
     static vvPluginMenu *instance();
+    static void destroy();
     ~vvPluginMenu();
 
     void updateState();

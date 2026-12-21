@@ -383,102 +383,101 @@ void Manager::updateRelayout(const Group* gr) const
 bool Manager::keyEvent(vsg::KeyPressEvent& keyPress)
 {
     std::string handled;
-    m_modifiers = (int)keyPress.keyModifier;
+    m_modifiers = (int)keyPress.keyModifier & (vsg::MODKEY_Alt | vsg::MODKEY_Control | vsg::MODKEY_Shift | vsg::MODKEY_Meta);
 
+    bool alt = keyPress.keyModifier & vsg::MODKEY_Alt;
+    bool ctrl = keyPress.keyModifier & vsg::MODKEY_Control;
+    bool shift = keyPress.keyModifier & vsg::MODKEY_Shift;
+    bool meta = keyPress.keyModifier & vsg::MODKEY_Meta;
+    int keySym = keyPress.keyBase;
 
-        bool alt = keyPress.keyModifier & vsg::MODKEY_Alt;
-        bool ctrl = keyPress.keyModifier & vsg::MODKEY_Control;
-        bool shift = keyPress.keyModifier & vsg::MODKEY_Shift;
-        bool meta = keyPress.keyModifier & vsg::MODKEY_Meta;
-        int keySym = keyPress.keyBase;
-
-        if (shift && keySym <= 255 && std::isupper(keySym))
-        {
-            //std::cerr << "ui::Manager: mapping to lower" << std::endl;
-            keySym = std::tolower(keySym);
-        }
-
-        for (auto& elemPair : m_elements)
-        {
-            auto& elem = elemPair.second;
-            if (elem->enabled() && elem->matchShortcut(m_modifiers, keySym))
-            {
-                elem->shortcutTriggered();
-                if (!handled.empty())
-                {
-                    std::cerr << "ui::Manager: duplicate mapping for keyboard shortcut on " << elem->path() << " and " << handled << std::endl;
-                }
-                handled = elem->path();
-                continue;
-            }
-        }
-
-        /*
-    if (type == osgGA::GUIEventAdapter::RELEASE
-             || type == osgGA::GUIEventAdapter::SCROLL)
+    if (shift && keySym <= 255 && std::isupper(keySym))
     {
-        std::cerr << "mouse: ";
+        // std::cerr << "ui::Manager: mapping to lower" << std::endl;
+        keySym = std::tolower(keySym);
+    }
 
-        int button = 0;
-        int modifiers = 0;
-        if (type == osgGA::GUIEventAdapter::RELEASE)
+    for (auto &elemPair : m_elements)
+    {
+        auto &elem = elemPair.second;
+        if (elem->enabled() && elem->matchShortcut(m_modifiers, keySym))
         {
-            if (mod == osgGA::GUIEventAdapter::LEFT_MOUSE_BUTTON)
-                button = Left;
-            if (mod == osgGA::GUIEventAdapter::MIDDLE_MOUSE_BUTTON)
-                button = Middle;
-            if (mod == osgGA::GUIEventAdapter::RIGHT_MOUSE_BUTTON)
-                button = Right;
-        }
-        else
-        {
-            if (mod == osgGA::GUIEventAdapter::SCROLL_UP)
-                button = ScrollUp;
-            if (mod == osgGA::GUIEventAdapter::SCROLL_DOWN)
-                button = ScrollDown;
-            if (mod == osgGA::GUIEventAdapter::SCROLL_LEFT)
-                button = ScrollLeft;
-            if (mod == osgGA::GUIEventAdapter::SCROLL_RIGHT)
-                button = ScrollRight;
-        }
-
-        switch (button)
-        {
-        case Left:
-            std::cerr << "Left" << std::endl;
-            break;
-        case Middle:
-            std::cerr << "Middle" << std::endl;
-            break;
-        case Right:
-            std::cerr << "Right" << std::endl;
-            break;
-        case ScrollUp:
-            std::cerr << "ScrollUp" << std::endl;
-            break;
-        case ScrollDown:
-            std::cerr << "ScrollDown" << std::endl;
-            break;
-        }
-
-        if (button != 0)
-        {
-            for (auto &elemPair: m_elements)
+            elem->shortcutTriggered();
+            if (!handled.empty())
             {
-                auto &elem = elemPair.second;
-                if (elem->enabled() && elem->matchButton(modifiers, button))
-                {
-                    elem->shortcutTriggered();
-                    if (!handled.empty())
-                    {
-                        std::cerr << "ui::Manager: duplicate mapping for mouse button on " << elem->path() << " and " << handled << std::endl;
-                    }
-                    handled = elem->path();
-                    continue;
-                }
+                std::cerr << "ui::Manager: duplicate mapping for keyboard shortcut on " << elem->path() << " and " << handled << std::endl;
             }
+            handled = elem->path();
+            continue;
+        }
+    }
+    /*
+    for (auto &elemPair : m_elements)
+    {
+        auto &elem = elemPair.second;
+        if (elem->enabled() && elem->matchButton(modifiers, button))
+        {
+            elem->shortcutTriggered();
+            if (!handled.empty())
+            {
+                std::cerr << "ui::Manager: duplicate mapping for mouse button on " << elem->path() << " and " << handled << std::endl;
+            }
+            handled = elem->path();
+            continue;
         }
     }*/
+
+    /* if (type == osgGA::GUIEventAdapter::RELEASE
+              || type == osgGA::GUIEventAdapter::SCROLL)
+     {
+         std::cerr << "mouse: ";
+
+         int button = 0;
+         int modifiers = 0;
+         if (type == osgGA::GUIEventAdapter::RELEASE)
+         {
+             if (mod == osgGA::GUIEventAdapter::LEFT_MOUSE_BUTTON)
+                 button = Left;
+             if (mod == osgGA::GUIEventAdapter::MIDDLE_MOUSE_BUTTON)
+                 button = Middle;
+             if (mod == osgGA::GUIEventAdapter::RIGHT_MOUSE_BUTTON)
+                 button = Right;
+         }
+         else
+         {
+             if (mod == osgGA::GUIEventAdapter::SCROLL_UP)
+                 button = ScrollUp;
+             if (mod == osgGA::GUIEventAdapter::SCROLL_DOWN)
+                 button = ScrollDown;
+             if (mod == osgGA::GUIEventAdapter::SCROLL_LEFT)
+                 button = ScrollLeft;
+             if (mod == osgGA::GUIEventAdapter::SCROLL_RIGHT)
+                 button = ScrollRight;
+         }
+
+         switch (button)
+         {
+         case Left:
+             std::cerr << "Left" << std::endl;
+             break;
+         case Middle:
+             std::cerr << "Middle" << std::endl;
+             break;
+         case Right:
+             std::cerr << "Right" << std::endl;
+             break;
+         case ScrollUp:
+             std::cerr << "ScrollUp" << std::endl;
+             break;
+         case ScrollDown:
+             std::cerr << "ScrollDown" << std::endl;
+             break;
+         }
+
+         if (button != 0)
+         {*/
+
+    //}
 
     return !handled.empty();
 }

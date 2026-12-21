@@ -13,6 +13,10 @@
 #include "vvPluginList.h"
 #include "vvPluginSupport.h"
 #include "vvConfig.h"
+#include "vvNavigationManager.h"
+#include "vvSceneGraph.h"
+#include "vvTabletUI.h"
+#include "ui/Manager.h"
 
 
 
@@ -71,13 +75,15 @@ static int getch()
 }
 #endif
 
-MSEventHandler::MSEventHandler()
+MSEventHandler::MSEventHandler(bool useDeviceInput)
 : handleTerminal(true)
 , keyboardFd(-1)
 , notifyFd(-1)
 , watchFd(-1)
 , modifierState(0)
 {
+    if (!useDeviceInput)
+        return;
     if (vvMSController::instance()->isMaster())
     {
         handleTerminal = covise::coCoviseConfig::isOn("terminal", "VIVE.Input.Keyboard", true);
@@ -135,6 +141,88 @@ bool MSEventHandler::openEvdev()
 #endif
 #endif
     return false;
+}
+
+void MSEventHandler::handle(vsg::KeyPressEvent &keyPress)
+{
+
+    int type = (int)EventHandler::KEYDOWN;
+    int code = (int)keyPress.keyBase;
+    int state = (int)keyPress.keyModifier;
+    if (!vv->isKeyboardGrabbed())
+    {
+        if (keyPress.keyModifier == (vsg::MODKEY_Alt | vsg::MODKEY_Shift))
+        {
+            switch (keyPress.keyBase)
+            {
+            case 'T':
+            case 't':
+                cerr << "calling: vvTabletUI::instance()->close()" << endl;
+                for (auto &tui : vvVIVE::instance()->tabletUIs)
+                    tui->close();
+                break;
+            }
+        }
+        else if (keyPress.keyModifier == vsg::MODKEY_Alt)
+        {
+            switch (keyPress.keyBase)
+            {
+            case 'b':
+                vvConfig::instance()->m_stereoSeparation *= -1;
+                cerr << vvConfig::instance()->m_stereoSeparation << endl;
+                break;
+
+            case 'd':
+                // vvOnscreenDebug::instance()->toggleVisibility();
+                break;
+
+#if 0
+            case 'f':
+                vv->windows[0].rs->fullScreen(!vv->windows[0].rs->isFullScreen());
+                break;
+#endif
+            case 'n':
+                if (vvMSController::instance()->getID() == 1)
+                {
+                    vvConfig::instance()->m_stereoSeparation *= -1;
+                }
+                cerr << vvConfig::instance()->m_stereoSeparation << endl;
+                break;
+            case 'm':
+                if (vvMSController::instance()->getID() == 2)
+                {
+                    vvConfig::instance()->m_stereoSeparation *= -1;
+                }
+                cerr << vvConfig::instance()->m_stereoSeparation << endl;
+                break;
+            case 'z':
+                vvConfig::instance()->m_worldAngle += 1;
+                cerr << vvConfig::instance()->worldAngle() << endl;
+                break;
+            case 't':
+                cerr << "calling: vvTabletUI::instance()->tryConnect()" << endl;
+                for (auto &tui : vvVIVE::instance()->tabletUIs)
+                    tui->tryConnect();
+                break;
+            case 'x':
+                vvConfig::instance()->m_worldAngle -= 1;
+                cerr << vvConfig::instance()->worldAngle() << endl;
+                break;
+            }
+        }
+
+        vv->ui->keyEvent(keyPress);
+        vvNavigationManager::instance()->keyEvent(keyPress);
+        vvSceneGraph::instance()->keyEvent(keyPress);
+    }
+    vvPluginList::instance()->key(type, code, state);
+}
+void MSEventHandler::handle(vsg::KeyReleaseEvent &keyRelease)
+{
+    int type = (int)EventHandler::KEYUP;
+    int code = (int)keyRelease.keyBase;
+    int state = (int)keyRelease.keyModifier;
+    vvPluginList::instance()->key(type, code, state);
 }
 
 bool MSEventHandler::update()

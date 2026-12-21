@@ -50,14 +50,9 @@ vvWindows* vvWindows::instance()
 }
 
 vvWindows::vvWindows()
-    : origVSize(NULL)
-    , origHSize(NULL)
-    , _firstTimeEmbedded(false)
 {
     assert(!s_instance);
     vsg::debug("\nnew vvWindows\n");
-    origVSize = NULL;
-    origHSize = NULL;
 
     
     if (vv->viewOptionsMenu)
@@ -86,8 +81,6 @@ vvWindows::vvWindows()
 vvWindows::~vvWindows()
 { // don't use singletons in destructors
     destroy();
-    delete[] origVSize;
-    delete[] origHSize;
 
     s_instance = NULL;
 }
@@ -145,8 +138,8 @@ vvWindows::config()
     }
     
 
-    origVSize = new int[vvConfig::instance()->numWindows()];
-    origHSize = new int[vvConfig::instance()->numWindows()];
+    origVSize.assign(conf.numWindows(), -1);
+    origHSize.assign(conf.numWindows(), -1);
     for (int i = 0; i < vvConfig::instance()->numWindows(); i++)
     {
         origVSize[i] = -1;
@@ -165,9 +158,6 @@ bool vvWindows::unconfig()
 
     for (int i = 0; i < conf.numWindows(); i++)
     {
-        origVSize[i] = -1;
-        origHSize[i] = -1;
-
         if (!destroyWin(i))
             return false;
 
@@ -179,7 +169,8 @@ bool vvWindows::unconfig()
     oldHeight.clear();
     origWidth.clear();
     origHeight.clear();
-    aspectRatio.clear();
+    origVSize.clear();
+    origHSize.clear();
     
     return true;
 }
@@ -214,96 +205,72 @@ void vvWindows::destroy()
 void
 vvWindows::update()
 {
-    
-    auto& conf = *vvConfig::instance();
-    const auto& numWin = conf.numWindows();
-    for (int i = 0; i < conf.numWindows(); ++i)
-    {
+    auto &conf = *vvConfig::instance();
+    const int numWin = conf.numWindows();
+    for (int i = 0; i < numWin; ++i) {
         if (conf.windows[i].windowPlugin)
             conf.windows[i].windowPlugin->windowCheckEvents(i);
     }
 
-    if (vvConfig::instance()->numWindows() <= 0 || vvConfig::instance()->numScreens() <= 0)
-        return;
-    // resize windows, ignore in multiple windows mode
-    if (vvConfig::instance()->numWindows() > 1)
-        return;
-
-    if (oldWidth.size() < numWin) {
+    if (oldWidth.size() != static_cast<size_t>(numWin)) {
         oldWidth.resize(numWin, -1);
         oldHeight.resize(numWin, -1);
-        aspectRatio.resize(numWin, -1.f);
         origWidth.resize(numWin, -1);
         origHeight.resize(numWin, -1);
     }
 
-    for (int win = 0; win < numWin; ++win)
-    {
-        //static int oldX=-1;
-        const vsg::ref_ptr<vsg::WindowTraits> traits = vvConfig::instance()->windows[win].window->traits();
-        if (!traits.get())
-            return;
-        
+    for (int win = 0; win < numWin; ++win) {
+        auto &window = conf.windows[win];
+        if (!window.window) continue;
+        const auto extent = window.window->extent2D();
+        const int width = static_cast<int>(extent.width);
+        const int height = static_cast<int>(extent.height);
+        // Minimized windows may temporarily have no drawable extent.
+        if (width <= 0 || height <= 0) continue;
 
-        auto& screen = vvConfig::instance()->screens[0];
-        float initialWidth = screen.hsize;
-        float initialHeight = screen.vsize;
+        if (oldWidth[win] < 0) {
+            origWidth[win] = window.sx > 0 ? window.sx : width;
+            origHeight[win] = window.sy > 0 ? window.sy : height;
+            oldWidth[win] = origWidth[win];
+            oldHeight[win] = origHeight[win];
+        }
+        const bool embeddedResize = vvVIVE::instance()->parentWindow && window.embedded
+            && static_cast<size_t>(win) < origHSize.size() && static_cast<size_t>(win) < origVSize.size()
+            && origHSize[win] > 0 && origVSize[win] > 0;
+        if (oldWidth[win] == width && oldHeight[win] == height && !embeddedResize) continue;
 
-        int currentW = traits->width;
-        int currentH = traits->height;
 
-        if (oldWidth[win] == -1)
-        {
-            oldWidth[win] = currentW;
-            oldHeight[win] = currentH;
-            origWidth[win] = currentW;
-            origHeight[win] = currentH;
-            if (screen.hsize <= 0)
-            {
-                aspectRatio[win] = 1;
-            }
-            else
-            {
-                aspectRatio[win] = screen.configuredVsize / screen.configuredHsize;
+        // A physical screen can be referenced by several channels. Update it
+        // once for this window, using the configured dimensions as the base.
+        std::set<int> screens;
+        for (const auto &channel : conf.channels) {
+            const int vp = channel.viewportNum;
+            if (vp >= 0 && vp < conf.numViewports() && conf.viewports[vp].window == win
+                && channel.screenNum >= 0 && channel.screenNum < conf.numScreens())
+                screens.insert(channel.screenNum);
+        }
+        for (int index : screens) {
+            auto &screen = conf.screens[index];
+            if (embeddedResize) {
+                screen.hsize = screen.configuredHsize;
+                screen.vsize = screen.hsize * static_cast<float>(origVSize[win]) / origHSize[win];
+            } else {
+                const double ratio = (static_cast<double>(height) / width)
+                    / (static_cast<double>(origHeight[win]) / origWidth[win]);
+                screen.hsize = screen.configuredHsize * static_cast<float>(ratio < 1.0 ? 1.0 / ratio : 1.0);
+                screen.vsize = screen.configuredVsize * static_cast<float>(ratio > 1.0 ? ratio : 1.0);
             }
         }
-
-        if (oldWidth[win] != currentW || oldHeight[win] != currentH || _firstTimeEmbedded)
-        {
-            if ((vvVIVE::instance()->parentWindow) && (vvConfig::instance()->windows[win].embedded))
-            {
-                float width = (float)origHSize[0];
-                float height = (float)origVSize[0];
-                if (width > 0 && height > 0)
-                {
-                    float vsize = screen.hsize * (height / width);
-                    screen.vsize = vsize;
-                }
-                _firstTimeEmbedded = false;
-            }
-            else if (origWidth[win] != 0)
-            {
-                // change height or width so that configured screen area remains visible
-                if (currentW > 0 && currentH > aspectRatio[win] * currentW)
-                {
-                    screen.hsize = screen.configuredHsize;
-                    screen.vsize = (((screen.configuredHsize * (aspectRatio[win])) / origHeight[win]) * currentH) * origWidth[win] / currentW;
-                }
-                else
-                {
-                    screen.hsize = (((screen.configuredVsize / (aspectRatio[win])) / origWidth[win]) * currentW) * origHeight[win] / currentH;
-                    screen.vsize = screen.configuredVsize;
-                }
-            }
-            vvConfig::instance()->windows[win].sx = currentW;
-            vvConfig::instance()->windows[win].sy = currentH;
-            oldWidth[win] = currentW;
-            oldHeight[win] = currentH;
+        if (embeddedResize) {
+            origHSize[win] = -1;
+            origVSize[win] = -1;
         }
+        window.sx = width;
+        window.sy = height;
+        oldWidth[win] = width;
+        oldHeight[win] = height;
     }
-    
 }
-
 void
 vvWindows::updateContents()
 {
@@ -359,9 +326,9 @@ vvWindows::createWin(int i)
     if (conf.windows[i].type.empty())
     {
         auto traits = vsg::WindowTraits::create();
-        traits->windowTitle = "VIVE";
+        traits->windowTitle = ws.name.empty() ? "VIVE" : ws.name;
         
-        traits->fullscreen = false;
+        traits->fullscreen = m_fullscreen;
         traits->x = ws.ox;
         traits->y = ws.oy;
         traits->width = ws.sx;
@@ -378,7 +345,7 @@ vvWindows::createWin(int i)
         {
             //traits->pbuffer = false;
             //_eventReceiver = new vvEventReceiver(7878, 0);
-            _firstTimeEmbedded = true;
+
             /*
 #if defined(WIN32)
             traits->nativeWindow = new osgViewer::GraphicsWindowWin32::WindowData(vvVIVE::instance()->parentWindow);
@@ -464,6 +431,8 @@ bool vvWindows::destroyWin(int i)
     auto& conf = *vvConfig::instance();
     auto& win = conf.windows[i];
 
+    if (win.window)
+        vvViewer::instance()->removeWindow(win.window);
     win.window = nullptr;
     return true;
 }

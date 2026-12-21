@@ -1243,15 +1243,19 @@ vvFileManager::vvFileManager()
 }
 void vvFileManager::initUI()
 {
+    if (vv && !m_owner) {
+        // The tablet view creates elements in registration order. Create the
+        // menu before registering any of its children.
+        if (!vv->fileMenu)
+            vv->initUI();
+        if (!vv->fileMenu)
+            return;
 
-    if (vv) {
         m_owner.reset(new ui::Owner("FileManager", vv->ui));
 
         auto fileOpen = new ui::FileBrowser("OpenFile", m_owner.get());
         fileOpen->setText("Open");
         fileOpen->setFilter(getFilterList());
-        if (!vv->fileMenu)
-            vv->initUI();
         if (vv->fileMenu)
         {
             vv->fileMenu->add(fileOpen);

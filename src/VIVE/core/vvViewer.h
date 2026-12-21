@@ -12,6 +12,8 @@
 #include <util/common.h>
 
 #include "ui/Owner.h"
+#include <memory>
+#include <vsg/app/RenderGraph.h>
 
 namespace vv
 {
@@ -162,8 +164,11 @@ public:
     void InitialCompile();
 
 private:
-    static vsg::ref_ptr<vvViewer> s_singleton;
+    static vvViewer* s_singleton;
     vsg::CommandGraphs commandGraphs;
+    vsg::ref_ptr<vsg::Visitor> keyboardEventHandler, viveEventHandler, closeEventHandler;
+    std::vector<vsg::ref_ptr<vsg::RenderGraph>> windowRenderGraphs;
+    std::unique_ptr<MSEventHandler> msEventHandler;
     vsg::ref_ptr<vsg::MatrixTransform> loadedScene;
 
     // stereo parameters

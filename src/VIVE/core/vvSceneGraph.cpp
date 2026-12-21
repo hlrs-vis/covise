@@ -46,6 +46,7 @@
 #include "ui/View.h"
 
 #include <limits>
+#include <cmath>
 
 using namespace vsg;
 using namespace vive;
@@ -362,17 +363,19 @@ void vvSceneGraph::initSceneGraph()
     // add it to the scene graph as the first child
     //                                  -----
     m_handSwitch = vsg::Switch::create();
-    m_scene->addChild(m_handSwitch);
     m_handTransform = vsg::MatrixTransform::create();
-    m_handSwitch->addChild(false,m_handTransform);
+    m_scene->addChild(m_handTransform);
+    m_handTransform->addChild(m_handSwitch);
+    auto pointerVisuals = vsg::Group::create();
+    m_handSwitch->addChild(false, pointerVisuals);
 
     m_handIconScaleTransform = vsg::MatrixTransform::create();
     m_handIconSwitch = vsg::Switch::create();
     m_handIconScaleTransform->addChild(m_handIconSwitch);
     m_handAxisScaleTransform = vsg::MatrixTransform::create();
     m_pointerDepthTransform = vsg::MatrixTransform::create();
-    m_handTransform->addChild(m_pointerDepthTransform);
-    m_handTransform->addChild(m_handAxisScaleTransform);
+    pointerVisuals->addChild(m_pointerDepthTransform);
+    pointerVisuals->addChild(m_handAxisScaleTransform);
     m_pointerDepthTransform->addChild(m_handIconScaleTransform);
 
     // scale the axis to vv->getSceneSize()/2500.0;
@@ -406,17 +409,9 @@ void vvSceneGraph::initSceneGraph()
     //m_scene->addChild(m_objectsTransform);
     m_objectsScene->addChild(m_objectsTransform);
 
-    vsg::ComputeBounds computeBounds;
-    m_objectsTransform->accept(computeBounds);
-    vsg::dvec3 center = (computeBounds.bounds.min + computeBounds.bounds.max) * 0.5;
-    double radius = vsg::length(computeBounds.bounds.max - computeBounds.bounds.min) * 10;
-
-    auto depthSorted = vsg::DepthSorted::create();
-    depthSorted->binNumber = 0;
-    depthSorted->bound.set(center, radius);
-    depthSorted->child = m_objectsTransform;
-
-    m_scene->addChild(depthSorted);
+    // Objects are added after initialization. Keep their transform in the
+    // normal traversal so it is applied to every child on each frame.
+    m_scene->addChild(m_objectsScene);
 
     // root node for all objects
     m_objectsRoot = vsg::MatrixTransform::create();
@@ -602,18 +597,12 @@ void vvSceneGraph::applyObjectVisibility()
 {
     if (m_showObjects && m_showMenu != MenuOnly)
     {
-        /*if (m_objectsTransform->getNumParents() == 1)
-        {
-            if (m_wireframe == HiddenLineWhite || m_wireframe == HiddenLineBlack)
-                m_scene->addChild(m_lineHider);
-            else
-                m_scene->addChild(m_objectsTransform);
-        }*/
+        if (!vvPluginSupport::hasChild(m_scene, m_objectsScene))
+            m_scene->addChild(m_objectsScene);
     }
     else
     {
-        vvPluginSupport::removeChild(m_scene, m_objectsTransform);
-        //vvPluginSupport::removeChild(m_lineHider,m_objectsTransform);
+        vvPluginSupport::removeChild(m_scene, m_objectsScene);
     }
 }
 
@@ -1063,7 +1052,7 @@ vvSceneGraph::setWireframe(WireframeMode wf)
     m_drawStyle->select(m_wireframe);
 
     //vvPluginSupport::removeChild(m_lineHider,m_objectsTransform);
-    vvPluginSupport::removeChild(m_scene, m_objectsTransform);
+    vvPluginSupport::removeChild(m_scene, m_objectsScene);
     //vvPluginSupport::removeChild(m_scene, m_lineHider);
 
     switch(m_wireframe)
@@ -1087,7 +1076,7 @@ vvSceneGraph::setWireframe(WireframeMode wf)
                 polymode->setMode(vsg::PolygonMode::FRONT_AND_BACK, vsg::PolygonMode::LINE);
                 m_objectsStateSet->setAttributeAndModes(polymode, vsg::StateAttribute::OVERRIDE | vsg::StateAttribute::ON);
             }*/
-            m_scene->addChild(m_objectsTransform);
+            applyObjectVisibility();
             break;
         }
         case HiddenLineBlack:
@@ -1104,7 +1093,7 @@ vvSceneGraph::setWireframe(WireframeMode wf)
             */
             //m_scene->addChild(m_lineHider);
             //m_lineHider->addChild(m_objectsTransform);
-            vvPluginSupport::removeChild(m_scene, m_objectsTransform);
+            vvPluginSupport::removeChild(m_scene, m_objectsScene);
             break;
         }
     }
@@ -1418,19 +1407,25 @@ vvSceneGraph::getBoundingSphere()
 
 void vvSceneGraph::scaleAllObjects(bool resetView, bool simple)
 {
-
+    (void)simple;
+    // Traverse in object coordinates, before the navigation and scale transforms.
     vsg::ComputeBounds computeBounds;
+    computeBounds.useNodeBounds = false;
     m_objectsRoot->accept(computeBounds);
 
     // scale and translate but keep current orientation
-    double scaleFactor = 1.f, masterScale = 1.f;
-    vsg::dmat4 matrix, masterMatrix;
-    boundingBoxToMatrices(computeBounds.bounds, resetView, matrix, scaleFactor);
+    double scaleFactor = m_scaleFactor, masterScale = m_scaleFactor;
+    vsg::dmat4 matrix = m_objectsTransform->matrix, masterMatrix;
+    int hasBounds = computeBounds.bounds.valid() &&
+        std::isfinite(vsg::length(computeBounds.bounds.max - computeBounds.bounds.min));
+    if (hasBounds)
+        boundingBoxToMatrices(computeBounds.bounds, resetView, matrix, scaleFactor);
 
     int len=0;
     if (vvMSController::instance()->isMaster())
     {
 	covise::TokenBuffer tb;
+        tb << hasBounds;
         tb << scaleFactor;
         tb << matrix;
         len = tb.getData().length();
@@ -1443,23 +1438,19 @@ void vvSceneGraph::scaleAllObjects(bool resetView, bool simple)
         covise::DataHandle buf(len);
         vvMSController::instance()->readMaster(&buf.accessData()[0], len);
         covise::TokenBuffer tb(buf);
+        tb >> hasBounds;
         tb >> masterScale;
-        if (masterScale != scaleFactor)
-        {
-            fprintf(stderr, "vvSceneGraph::scaleAllObjects: scaleFactor mismatch on %d, is %f, should be %f\n",
-                    vvMSController::instance()->getID(), scaleFactor, masterScale);
-        }
         scaleFactor = masterScale;
         tb >> masterMatrix;
-        if (masterMatrix != matrix)
-        {
-            std::cerr << "vvSceneGraph::scaleAllObjects: matrix mismatch on " << vvMSController::instance()->getID()
-                << ", is " << matrix << ", should be " << masterMatrix << endl;
-        }
         matrix = masterMatrix;
     }
 
+    if (!hasBounds)
+        return;
     vv->setScale(scaleFactor);
+    // View all centers the object at the origin even if interactive scaling
+    // normally uses a rotation point as its pivot.
+    m_scaleTransform->matrix = vsg::scale(scaleFactor, scaleFactor, scaleFactor);
     //fprintf(stderr, "bbox [x:%f %f\n      y:%f %f\n      z:%f %f]\n", bb.xMin(), bb.xMax(), bb.yMin(), bb.yMax(), bb.zMin(), bb.zMax());
     //fprintf(stderr, "vvSceneGraph::scaleAllObjects scalefactor: %f\n", scaleFactor);
     m_objectsTransform->matrix = (matrix);
@@ -1475,18 +1466,64 @@ void vvSceneGraph::dirtySpecialBounds()
     }
 }*/
 
+// Radius of the largest sphere centered at the world origin that fits the
+// current views. Channels looking away from the origin cannot constrain it.
+static double viewAllScreenRadius()
+{
+    double radius = std::numeric_limits<double>::infinity();
+    for (const auto &channel : vvConfig::instance()->channels)
+    {
+        auto camera = channel.camera;
+        if (!camera || !camera->projectionMatrix || !camera->viewMatrix)
+            continue;
+        const auto clip = camera->projectionMatrix->transform() * camera->viewMatrix->transform();
+        if (!(clip[3][3] > 0) || !std::isfinite(clip[3][3]))
+            continue;
+
+        double channelRadius = std::numeric_limits<double>::infinity();
+        bool containsOrigin = true;
+        auto testPlane = [&](int row, double rowScale, double wScale)
+        {
+            double normalSquared = 0;
+            for (int col = 0; col < 3; ++col)
+            {
+                double component = rowScale * clip[col][row] + wScale * clip[col][3];
+                normalSquared += component * component;
+            }
+            double distance = rowScale * clip[3][row] + wScale * clip[3][3];
+            if (!std::isfinite(distance) || distance < 0 || !std::isfinite(normalSquared))
+                containsOrigin = false;
+            else if (normalSquared > 0)
+                channelRadius = (std::min)(channelRadius, distance / std::sqrt(normalSquared));
+        };
+        testPlane(0, 1, 1);
+        testPlane(0, -1, 1);
+        testPlane(1, 1, 1);
+        testPlane(1, -1, 1);
+        testPlane(2, 1, 0);
+        testPlane(2, -1, 1);
+        if (containsOrigin && channelRadius > 0 && std::isfinite(channelRadius))
+            radius = (std::min)(radius, channelRadius);
+    }
+    if (!std::isfinite(radius))
+        radius = vive::vv->getSceneSize() * 0.5;
+    return std::isfinite(radius) && radius > 0 ? radius : 1.0;
+}
+
 void vvSceneGraph::boundingBoxToMatrices(const vsg::dbox &boundingBox,
                                             bool resetView, vsg::dmat4 &currentMatrix, double &scaleFactor) const
 {
-
-    vsg::dvec3 center = (boundingBox.min + boundingBox.max) * 0.5;
-    double radius = vsg::length(boundingBox.max - boundingBox.min) * 0.5;
-
-    if (radius <= 0.f || radius == std::numeric_limits<double>::infinity()) //if object roots has no children, double radius takes value inf
-        radius = 1.f;
-
-    scaleFactor = std::abs(vv->getSceneSize() / 2.f / radius);
-    currentMatrix=translate(center * -scaleFactor);
+    const auto extent = boundingBox.max - boundingBox.min;
+    const auto center = boundingBox.min + extent * 0.5;
+    const double radius = vsg::length(extent) * 0.5;
+    // The box's circumscribed sphere remains valid under any navigation rotation.
+    scaleFactor = radius > 0 ? (0.9 * viewAllScreenRadius() / radius) : 1.0;
+    if (m_scaleRestrictFactorMin != m_scaleRestrictFactorMax)
+    {
+        if (scaleFactor < m_scaleRestrictFactorMin) scaleFactor = m_scaleRestrictFactorMin;
+        if (scaleFactor > m_scaleRestrictFactorMax) scaleFactor = m_scaleRestrictFactorMax;
+    }
+    currentMatrix = vsg::translate(center * -scaleFactor);
     if (!resetView)
     {
         vsg::dvec3 t,s;

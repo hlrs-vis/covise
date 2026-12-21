@@ -160,6 +160,10 @@ vvConfig::vvConfig()
     screens.resize(numScreens);
 
     const int numChannels = coCoviseConfig::getInt("VIVE.NumChannels", numScreens); // normally numChannels == numScreens, only if we use PBOs, it might be equal to the number of PBOs
+    if (numChannels < 0) {
+        std::cerr << "VIVE.NumChannels cannot be negative" << std::endl;
+        exit(1);
+    }
     channels.resize(numChannels);
     
     const int numWindows = coCoviseConfig::getInt("VIVE.NumWindows", numScreens);
@@ -358,6 +362,10 @@ vvConfig::vvConfig()
 
         w.name = coCoviseConfig::getEntry("comment", str, "COVER");
         w.pipeNum = coCoviseConfig::getInt("pipeIndex", str, 0);
+        if (w.pipeNum < 0 || w.pipeNum >= static_cast<int>(pipes.size())) {
+            std::cerr << "Invalid pipeIndex for window " << i << ", using pipe 0" << std::endl;
+            w.pipeNum = 0;
+        }
         w.ox = coCoviseConfig::getInt("left", str, 0);
         w.oy = coCoviseConfig::getInt("top", str, 0);
         w.sx = coCoviseConfig::getInt("width", str, 1024);
@@ -438,7 +446,7 @@ vvConfig::vvConfig()
             channels[i].viewportNum = -1;
         }
         channels[i].screenNum = coCoviseConfig::getInt("screenIndex", str, (int)i);
-        if (channels[i].screenNum >= screens.size())
+        if (channels[i].screenNum < 0 || channels[i].screenNum >= static_cast<int>(screens.size()))
         {
             std::cerr << "screenIndex " << channels[i].screenNum << " for channel " << i << " out of range (max: " << screens.size()-1 << ")" << std::endl;
             exit(1);
@@ -512,7 +520,19 @@ vvConfig::vvConfig()
             }
         }
 
+        if (vp.window < 0 || vp.window >= numWindows ||
+            windows[vp.window].sx <= 0 || windows[vp.window].sy <= 0) {
+            std::cerr << "Invalid windowIndex for viewport " << i << std::endl;
+            vp.window = -1;
+            continue;
+        }
         vp.PBOnum = coCoviseConfig::getInt("PBOIndex", str, -1);
+        if (vp.PBOnum >= static_cast<int>(PBOs.size()) ||
+            (vp.PBOnum >= 0 && (PBOs[vp.PBOnum].PBOsx <= 0 || PBOs[vp.PBOnum].PBOsy <= 0))) {
+            std::cerr << "Invalid PBOIndex or size for viewport " << i << std::endl;
+            vp.window = -1;
+            continue;
+        }
         switch(vp.mode)
         {
             case viewportStruct::Channel:
@@ -654,6 +674,13 @@ vvConfig::vvConfig()
         bool exists=false;
         bt.window = coCoviseConfig::getInt("windowIndex", str, -1,&exists);
         
+        if (bt.window < 0 || bt.window >= numWindows ||
+            windows[bt.window].sx <= 0 || windows[bt.window].sy <= 0) {
+            std::cerr << "Invalid windowIndex for blending texture " << i << std::endl;
+            bt.window = -1;
+            continue;
+        }
+
         bt.viewportXMin = coCoviseConfig::getFloat("left", str, 0);
         bt.viewportYMin = coCoviseConfig::getFloat("bottom", str, 0);
 

@@ -63,8 +63,6 @@ public:
         _vive(vive_in) {}
 
 
-    void apply(vsg::KeyPressEvent& keyPress) override;
-    void apply(vsg::KeyReleaseEvent& keyRelease) override;
     void apply(vsg::FocusInEvent& focusIn) override;
     void apply(vsg::FocusOutEvent& focusOut) override;
     void apply(vsg::ButtonPressEvent& buttonPress) override;

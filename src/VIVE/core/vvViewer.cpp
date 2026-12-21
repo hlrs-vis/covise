@@ -12,12 +12,14 @@
 
 #include <config/CoviseConfig.h>
 #include "vvViewer.h"
+#include "vvViewportRect.h"
 #include "vvWindows.h"
 #include "vvVIVE.h"
 #include "vvMathUtils.h"
 #include <OpenVRUI/vsg/mathUtils.h>
 #include "vvPluginList.h"
 #include "vvPluginSupport.h"
+#include "vvMSEventHandler.h"
 #include "vvConfig.h"
 /*#include "coCullVisitor.h"
 #include "InitGLOperation.h"*/
@@ -64,6 +66,22 @@ namespace vive {
 
 
 int vvViewer::unsyncedFrames = 0;
+
+// Forward window keyboard events to the application's input dispatcher.
+class KeyboardEventHandler : public vsg::Inherit<vsg::Visitor, KeyboardEventHandler>
+{
+public:
+    explicit KeyboardEventHandler(MSEventHandler &handler)
+        : handler(handler)
+    {
+    }
+
+    void apply(vsg::KeyPressEvent &event) override { handler.handle(event); }
+    void apply(vsg::KeyReleaseEvent &event) override { handler.handle(event); }
+
+private:
+    MSEventHandler &handler;
+};
 
 // sync Operation which syncs slaves to master in a cluster configuration
 struct RemoteSyncOp : public vsg::Inherit<vsg::Operation, RemoteSyncOp>
@@ -198,17 +216,23 @@ void vvViewer::vvUpdate()
 // vvViewer::Viewer implemention
 //
 
-vsg::ref_ptr<vvViewer> vvViewer::s_singleton;
+vvViewer* vvViewer::s_singleton = nullptr;
 vvViewer *vvViewer::instance()
 {
-    if (!s_singleton.get())
+    if (!s_singleton)
         s_singleton = new vvViewer;
     return s_singleton;
 }
 
 void vvViewer::destroy()
 {
-    s_singleton = nullptr;
+    if (s_singleton)
+    {
+        // Explicitly delete and set to nullptr to prevent double deletion
+        vvViewer* temp = s_singleton;
+        s_singleton = nullptr;
+        delete temp;
+    }
 }
 
 //OpenCOVER
@@ -345,9 +369,11 @@ vvViewer::~vvViewer()
         }
     }
 #endif
+    closeEventHandler = nullptr;
+    keyboardEventHandler = nullptr;
+    msEventHandler.reset();
 
-
-    //s_singleton = NULL;
+    if (s_singleton == this) s_singleton = nullptr;
 }
 
 
@@ -399,6 +425,8 @@ vvViewer::unconfig()
     }
 
     myCameras.clear();
+    commandGraphs.clear();
+    windowRenderGraphs.clear();
 }
 
 void
@@ -407,6 +435,17 @@ vvViewer::config()
     if (vv->debugLevel(3))
         fprintf(stderr, "vvViewer::config\n");
 
+    windowRenderGraphs.resize(vvConfig::instance()->numWindows());
+    if (!msEventHandler)
+    {
+        msEventHandler = std::make_unique<MSEventHandler>(false);
+        keyboardEventHandler = KeyboardEventHandler::create(*msEventHandler);
+        viveEventHandler = EventHandler::create(vvVIVE::instance());
+        closeEventHandler = vsg::CloseHandler::create(this);
+        addEventHandler(keyboardEventHandler);
+        addEventHandler(viveEventHandler);
+        addEventHandler(closeEventHandler);
+    }
     for (int i = 0; i < vvConfig::instance()->numChannels(); i++)
     {
         createChannels(i);
@@ -552,95 +591,59 @@ vvViewer::setRenderToTexture(bool b)
 void
 vvViewer::createChannels(int i)
 {
-    if (vv->debugLevel(3))
-        fprintf(stderr, "vvViewer::createChannels\n");
-
-#if 0
-    vsg::GraphicsContext::WindowingSystemInterface *wsi = vsg::GraphicsContext::getWindowingSystemInterface();
-    if (!wsi)
-    {
-        vsg::notify(vsg::NOTICE) << "vvViewer : Error, no WindowSystemInterface available, cannot create windows." << std::endl;
-        return;
-    }
-#endif
-
-
     auto &conf = *vvConfig::instance();
-    const int vp = vvConfig::instance()->channels[i].viewportNum;
-    if (vp >= vvConfig::instance()->numViewports())
+    auto &channel = conf.channels[i];
+    const int vp = channel.viewportNum;
+    if (vp < 0 || vp >= conf.numViewports())
     {
-        fprintf(stderr, "vvViewer:: error creating channel %d\n", i);
-        fprintf(stderr, "viewportNum %d is out of range (viewports are counted starting from 0)\n", vp);
+        fprintf(stderr, "vvViewer: channel %d has invalid viewport %d (PBO rendering is unsupported)\n", i, vp);
         return;
     }
-    // provide a custom RenderPass
-    // window->setRenderPass(createRenderPass(window->getOrCreateDevice()));
-    int windowNumber = vvConfig::instance()->viewports[vp].window;
-    auto& windowInfo = vvConfig::instance()->windows[windowNumber];
+    const auto &viewport = conf.viewports[vp];
+    const int win = viewport.window;
+    if (win < 0 || win >= conf.numWindows() || !conf.windows[win].window)
+    {
+        fprintf(stderr, "vvViewer: channel %d has invalid window %d\n", i, win);
+        return;
+    }
+    auto &window = conf.windows[win];
+    ViewportRect rect;
+    if (!viewportRect(viewport.viewportXMin, viewport.viewportYMin,
+                      viewport.viewportXMax, viewport.viewportYMax, window.sx, window.sy, rect))
+    {
+        fprintf(stderr, "vvViewer: channel %d has an invalid viewport rectangle\n", i);
+        return;
+    }
 
-    auto& viewport = vvConfig::instance()->viewports[vvConfig::instance()->channels[i].viewportNum];
-    uint32_t width = (viewport.viewportXMax - viewport.viewportXMin)* windowInfo.sx;
-    uint32_t height = (viewport.viewportYMax - viewport.viewportYMin) * windowInfo.sy;
-    
-    double aspectRatio = (double)width / height;
-    
-
-    
-    // create view
-    // compute the bounds of the scene graph to help position camera
-    vsg::ComputeBounds computeBounds;
-    vv->getScene()->accept(computeBounds);
-    vsg::dvec3 centre = (computeBounds.bounds.min + computeBounds.bounds.max) * 0.5;
-    double radius = vsg::length(computeBounds.bounds.max - computeBounds.bounds.min) * 0.6;
-    double nearFarRatio = 0.001;
-
-
-
-    /*auto lookAt = vsg::LookAt::create(centre + vsg::dvec3(0.0, -radius * 3.5, 0.0),
-        centre, vsg::dvec3(0.0, 0.0, 1.0));*/
-
-    vsg::dvec3 eye(0,-1500,0);
-    auto lookAt = vsg::LookAt::create(eye, eye + vsg::dvec3(0, 1, 0), vsg::dvec3(0, 0, 1));
+    auto lookAt = vsg::LookAt::create(vsg::dvec3(0, -1500, 0), vsg::dvec3(0, -1499, 0), vsg::dvec3(0, 0, 1));
     auto perspective = OffAxis::create();
-    perspective->proj = vsg::perspective(
-        30.0, static_cast<double>(width) / static_cast<double>(height),
-        nearFarRatio * radius, radius * 4.5);
+    perspective->proj = vsg::perspective(30.0, static_cast<double>(rect.width) / rect.height, 1.0, 100000.0);
+    auto viewportState = vsg::ViewportState::create(rect.x, rect.y, rect.width, rect.height);
+    channel.camera = vsg::Camera::create(perspective, lookAt, viewportState);
+    channel.view = vsg::View::create(channel.camera);
+    channel.view->addChild(vv->getScene());
 
-    auto viewportstate = vsg::ViewportState::create(viewport.viewportXMin * windowInfo.sx, viewport.viewportYMin * windowInfo.sy, width, height);
-
-
-
-
-
-    vvConfig::instance()->channels[i].camera = vsg::Camera::create(perspective, lookAt, viewportstate);
-    vvConfig::instance()->channels[i].view = vsg::View::create(vvConfig::instance()->channels[i].camera);
-
-   // vvConfig::instance()->channels[i].view->addChild(vsg::createHeadlight());
-
-   
-
-    vvConfig::instance()->channels[i].view->addChild(vv->getScene());
-    auto renderGraph = vsg::RenderGraph::create(vvConfig::instance()->windows[windowNumber].window, vvConfig::instance()->channels[i].view);
-    renderGraph->addChild(vvConfig::instance()->channels[i].view);
-
-
-
-    vvConfig::instance()->channels[i].commandGraph = vsg::CommandGraph::create(vvConfig::instance()->windows[windowNumber].window);
-
-    vvConfig::instance()->channels[i].commandGraph->addChild(renderGraph);
-    commandGraphs.push_back(vvConfig::instance()->channels[i].commandGraph);
-
-    //addEventHandler(vsg::Trackball::create(vvConfig::instance()->channels[i].camera));
-
-
-
-    addEventHandler(EventHandler::create(vvVIVE::instance()));
-    addEventHandler(vsg::CloseHandler::create(this)); // needs to be the last event handler
-
-
-
-
-
+    // A window is acquired and cleared once, then all its views are drawn
+    // inside the same render pass.
+    auto &renderGraph = windowRenderGraphs[win];
+    if (!renderGraph)
+    {
+        renderGraph = vsg::RenderGraph::create(window.window);
+        renderGraph->renderArea = {{0, 0}, {static_cast<uint32_t>(window.sx), static_cast<uint32_t>(window.sy)}};
+        renderGraph->windowResizeHandler = vsg::WindowResizeHandler::create();
+        auto commandGraph = vsg::CommandGraph::create(window.window);
+        commandGraph->addChild(renderGraph);
+        commandGraphs.push_back(commandGraph);
+    }
+    for (auto &commandGraph : commandGraphs)
+    {
+        if (commandGraph->window == window.window)
+        {
+            channel.commandGraph = commandGraph;
+            break;
+        }
+    }
+    renderGraph->addChild(channel.view);
 }
 
 void vvViewer::destroyChannels(int i)
@@ -649,16 +652,18 @@ void vvViewer::destroyChannels(int i)
     auto &chan = conf.channels[i];
 
     chan.camera = nullptr;
+    chan.view = nullptr;
+    chan.commandGraph = nullptr;
 }
 
 
 void
 vvViewer::setClearColor(const vsg::vec4 &color)
 {
-    for (int i = 0; i < vvConfig::instance()->numChannels(); ++i)
+    for (auto &graph : windowRenderGraphs)
     {
-		//if(vvConfig::instance()->channels[i].camera!=NULL)
-         //   vvConfig::instance()->channels[i].camera->setClearColor(color);
+        if (graph)
+            graph->setClearValues(VkClearColorValue{{color[0], color[1], color[2], color[3]}});
     }
 }
 
@@ -723,6 +728,8 @@ vvViewer::setFrustumAndView(int i)
 
     vvConfig *coco = vvConfig::instance();
     channelStruct *currentChannel = &coco->channels[i];
+    if (!currentChannel->camera || currentChannel->screenNum < 0 || currentChannel->screenNum >= coco->numScreens())
+        return;
     screenStruct *currentScreen = &coco->screens[currentChannel->screenNum];
 
     if (overwritePAndV)

@@ -12,6 +12,8 @@
 
 #include <vsg/maths/vec4.h>
 #include <vsg/lighting/Light.h>
+#include <vsg/nodes/Group.h>
+#include <vsg/nodes/Switch.h>
 #include <vsg/core/ref_ptr.h>
 namespace vive {
 namespace ui {
@@ -101,7 +103,9 @@ public:
         }
         vsg::ref_ptr<vsg::Light> source;
         vsg::ref_ptr<vsg::Node> root;
-        bool on;
+        vsg::ref_ptr<vsg::Group> parent;
+        vsg::ref_ptr<vsg::Switch> visibility;
+        bool on = true;
     };
     vector<Light> lightList;
 

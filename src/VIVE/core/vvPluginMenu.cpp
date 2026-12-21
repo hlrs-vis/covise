@@ -67,8 +67,15 @@ vvPluginMenu *vvPluginMenu::instance()
     return s_instance;
 }
 
+void vvPluginMenu::destroy()
+{
+    delete s_instance;
+}
+
 void vvPluginMenu::init()
 {
+    if (menu)
+        return;
     menu = new ui::Menu("Plugins", this);
     menu->setText("Plug-Ins");
     menu->allowRelayout(true);
@@ -100,7 +107,12 @@ void vvPluginMenu::addEntry(const std::string &name, vvPlugin *plugin)
 void vvPluginMenu::addEntry(const std::string &name)
 {
     Plugin p(name);
-    items.insert(std::make_pair(name, p));
+    auto res = items.insert(std::make_pair(name, p));
+    if (res.second && menu)
+    {
+        res.first->second.plugin = vvPluginList::instance()->getPlugin(name.c_str());
+        res.first->second.add(menu);
+    }
 }
 
 void vvPluginMenu::updateState()
@@ -174,7 +186,9 @@ void vvPluginMenu::scanPlugins()
                 if (!dir->match(dir->name(i), "*.?.?.so"))
 #endif
                 {
-                    if (!strstr(dir->name(i), "input_"))
+                    const std::string filename = dir->name(i);
+                    if (filename.find("input_") == std::string::npos &&
+                        filename.find("Input_") == std::string::npos)
                     {
                         std::string name = dir->name(i);
                         if (name.substr(0, 3)=="lib")
