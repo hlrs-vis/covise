@@ -157,6 +157,7 @@ public:
 	}
 
     static vruiRendererInterface *the();
+    static void destroy();
 
     /// set the sensitivity oft thre rowMenuHandle interation scale
     void setInteractionScaleSensitivity(float f);

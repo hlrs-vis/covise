@@ -24,6 +24,13 @@ class VSGVruiTransformNode;
 class VSGVRUIEXPORT VSGVruiSlider : public VSGVruiUIElement
 {
 public:
+    static void cleanupSharedResources()
+    {
+        coordIndices = nullptr;
+        normals = nullptr;
+        colors = nullptr;
+    }
+
     VSGVruiSlider(coSlider *slider);
     virtual ~VSGVruiSlider();
 

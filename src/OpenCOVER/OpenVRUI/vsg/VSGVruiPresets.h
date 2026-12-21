@@ -30,6 +30,11 @@ public:
         Textured,
         numConfigurations
     };
+    static void destroy()
+    {
+        delete s_instance;
+        s_instance = nullptr;
+    }
     static VSGVruiPresets* instance() { if (!s_instance) s_instance = new VSGVruiPresets; return s_instance; };
     vsg::ref_ptr <vsg::ShaderSet> phongShaderSet;
     vsg::ref_ptr<vsg::ShaderSet> getOrCreatePhongShaderSet()

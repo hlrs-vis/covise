@@ -26,6 +26,16 @@ class VSGVruiTransformNode;
 class VSGVRUIEXPORT VSGVruiFlatButtonGeometry : public vruiButtonProvider
 {
 public:
+    static void cleanupSharedResources()
+    {
+        coord1 = nullptr;
+        coord2 = nullptr;
+        coordIndices = nullptr;
+        normals = nullptr;
+        colors = nullptr;
+        texCoord = nullptr;
+    }
+
     VSGVruiFlatButtonGeometry(coFlatButtonGeometry *button);
     virtual ~VSGVruiFlatButtonGeometry();
     virtual float getWidth() const

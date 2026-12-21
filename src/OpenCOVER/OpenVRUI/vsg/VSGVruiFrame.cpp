@@ -21,17 +21,31 @@
 #include <string>
 #include <OpenVRUI/util/vruiLog.h>
 
+
 using namespace vsg;
 using namespace std;
 
 namespace vrui
 {
+    // Guard to prevent use-after-free during shutdown
+
+
     //initialize shared variables for all VSGVruiFrame objects
     ref_ptr<vec3Value> VSGVruiFrame::normal = nullptr;
     ref_ptr<vec4Value> VSGVruiFrame::color = nullptr;
     ref_ptr<vec2Array> VSGVruiFrame::texCoords = vec2Array::create(24);
     ref_ptr<uintArray> VSGVruiFrame::coordIndices = uintArray::create(72);
     ref_ptr<Data> VSGVruiFrame::textureData = nullptr;
+
+    // Cleanup function called explicitly to safely release resources
+    void VSGVruiFrame::cleanupSharedResources()
+    {
+        normal = nullptr;
+        color = nullptr;
+        coordIndices = nullptr;
+        texCoords = nullptr;
+        textureData = nullptr;
+    }
 
 /** Constructor
  @param name Texture name, default is "UI/Frame",
@@ -56,7 +70,7 @@ VSGVruiFrame::VSGVruiFrame(coFrame *frame, const string &name)
 
     //transform->addChild(stateGroup);
     transform->addChild(depthSorted);
-    
+
 }
 
 /** Destructor
@@ -69,7 +83,7 @@ VSGVruiFrame::~VSGVruiFrame()
 void VSGVruiFrame::resizeGeometry()
 {
     // testing frame geometry resizing
-    
+
     float fw = frame->getWidth();
     float fh = frame->getHeight();
 
@@ -108,7 +122,7 @@ void VSGVruiFrame::resizeGeometry()
     (*coord)[23].set(bw, fh - 20, 0);
 
     coord->dirty();
-    
+
     // if compiled, buffers have been created
     if (!initiallyCompiled)
     {
@@ -129,6 +143,7 @@ void VSGVruiFrame::createSharedLists()
     if (!color || !normal) 
     {
         // 12 quads * 2 tris * 3 indices
+        if (!texCoords) texCoords = vec2Array::create(24);
         coordIndices = uintArray::create({
             0,12,13 , 0,13,1 , 1,13,14 , 1,14,2 , 2,14,15 , 2,15,3,
             15,16,4 , 15,4,3 , 16,17,5 , 16,5,4 , 17,18,6 , 17,6,5,
@@ -190,7 +205,7 @@ void VSGVruiFrame::createGeometry()
         {55,5,0} , {40,5,0} , {20,5,0} ,
         {5,5,0} , {5,20,0} , {5,40,0}
         });
-        
+
         // to test dataVariance = DYNAMIC_DATA 
         //coord->properties.dataVariance = DYNAMIC_DATA;
 
@@ -221,7 +236,7 @@ void VSGVruiFrame::createGeometry()
 
        /* auto multiSampleState = vsg::MultisampleState::create();
         multiSampleState->alphaToCoverageEnable = VK_TRUE;*/
-        
+
         shaderSet->defaultGraphicsPipelineStates.push_back(colorBlendState);
         shaderSet->defaultGraphicsPipelineStates.push_back(depthStencilState);
         //shaderSet->defaultGraphicsPipelineStates.push_back(multiSampleState);
@@ -262,9 +277,9 @@ void VSGVruiFrame::createGeometry()
         depthSorted->binNumber = 1;
         depthSorted->bound.set(center, radius);
         depthSorted->child = stateGroup;
- 
+
         resizeGeometry();
     }
- 
+
 }
 }

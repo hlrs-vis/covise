@@ -24,6 +24,13 @@ vruiRendererInterface::~vruiRendererInterface()
 {
 }
 
+void vruiRendererInterface::destroy()
+{
+    auto *interface = theInterface;
+    delete interface;
+    theInterface = nullptr;
+}
+
 vruiRendererInterface *vruiRendererInterface::the()
 {
     return theInterface;

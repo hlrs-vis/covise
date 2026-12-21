@@ -15,10 +15,11 @@
 namespace vrui
 {
 
-class VSGVruiRendererInterface: public vruiRendererInterface
+class VSGVRUIEXPORT VSGVruiRendererInterface: public vruiRendererInterface
 {
   public:
     using vruiRendererInterface::vruiRendererInterface;
+    ~VSGVruiRendererInterface() override;
 
     static VSGVruiRendererInterface *the()
     {

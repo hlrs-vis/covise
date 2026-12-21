@@ -31,6 +31,11 @@ class VSGVRUIEXPORT VSGVruiTexturedBackground
     : public VSGVruiUIContainer
 {
 public:
+    static void cleanupSharedResources()
+    {
+        normal = nullptr;
+    }
+
     VSGVruiTexturedBackground(coTexturedBackground *background);
     virtual ~VSGVruiTexturedBackground();
 

@@ -847,10 +847,9 @@ vvPluginSupport::~vvPluginSupport()
     if (debugLevel(2))
         fprintf(stderr, "delete vvPluginSupport\n");
 
-    if (updateManager)
-        updateManager->removeAll();
-    // delete vvVruiRenderInterface::the();
-    delete updateManager;
+    delete fileMenu;
+    delete viewOptionsMenu;
+
 
     while (!m_notifyStream.empty())
     {
@@ -864,6 +863,12 @@ vvPluginSupport::~vvPluginSupport()
     }
 
     intersectedNode = nullptr;
+    delete ui;
+    vrui::vruiRendererInterface::destroy();
+
+    if (updateManager)
+        updateManager->removeAll();
+    delete updateManager;
     vv = NULL;
 }
 

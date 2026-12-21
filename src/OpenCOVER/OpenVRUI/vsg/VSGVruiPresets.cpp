@@ -1,3 +1,9 @@
+#include <OpenVRUI/vsg/VSGVruiFrame.h>
+#include <OpenVRUI/vsg/VSGVruiFlatButtonGeometry.h>
+#include <OpenVRUI/vsg/VSGVruiToggleButtonGeometry.h>
+#include <OpenVRUI/vsg/VSGVruiSlider.h>
+#include <OpenVRUI/vsg/VSGVruiTexturedBackground.h>
+#include <OpenVRUI/vsg/VSGVruiTextureRectBackground.h>
 /* This file is part of COVISE.
 
    You can use it under the terms of the GNU Lesser General Public License
@@ -22,6 +28,17 @@ namespace vrui
 {
 
 using covise::coCoviseConfig;
+
+VSGVruiRendererInterface::~VSGVruiRendererInterface()
+{
+    VSGVruiFrame::cleanupSharedResources();
+    VSGVruiFlatButtonGeometry::cleanupSharedResources();
+    VSGVruiToggleButtonGeometry::cleanupSharedResources();
+    VSGVruiSlider::cleanupSharedResources();
+    VSGVruiTexturedBackground::cleanupSharedResources();
+    VSGVruiTextureRectBackground::cleanupSharedResources();
+    VSGVruiPresets::destroy();
+}
 
 VSGVruiPresets *VSGVruiPresets::s_instance = nullptr;
 

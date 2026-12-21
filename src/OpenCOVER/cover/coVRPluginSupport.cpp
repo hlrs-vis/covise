@@ -951,8 +951,10 @@ coVRPluginSupport::~coVRPluginSupport()
     if (debugLevel(2))
         fprintf(stderr, "delete coVRPluginSupport\n");
 
+    delete fileMenu;
+    delete viewOptionsMenu;
     updateManager->removeAll();
-    delete VRVruiRenderInterface::the();
+    vrui::vruiRendererInterface::destroy();
     delete updateManager;
 
     while (!m_notifyStream.empty())

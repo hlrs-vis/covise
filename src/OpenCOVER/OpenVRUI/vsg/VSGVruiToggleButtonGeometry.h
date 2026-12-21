@@ -22,6 +22,15 @@ class VSGVruiTransformNode;
 class VSGVRUIEXPORT VSGVruiToggleButtonGeometry : public vruiButtonProvider
 {
 public:
+    static void cleanupSharedResources()
+    {
+        coord = nullptr;
+        normals = nullptr;
+        texCoord = nullptr;
+        coordIndices = nullptr;
+        colors = nullptr;
+    }
+
     VSGVruiToggleButtonGeometry(coToggleButtonGeometry *button);
     virtual ~VSGVruiToggleButtonGeometry();
     virtual float getWidth() const

@@ -1249,14 +1249,11 @@ vvVIVE::~vvVIVE()
     // delete vvWindow::instance();
 
     delete vvPluginList::instance();
+    delete vvFileManager::instance();
 
     vvShutDownHandlerList::instance()->shutAllDown();
     delete vvShutDownHandlerList::instance();
 
-    while (numTuis() > 0)
-    {
-        popTui();
-    }
 
     if (vv->debugLevel(2))
     {
@@ -1264,10 +1261,15 @@ vvVIVE::~vvVIVE()
     }
     delete Input::instance();
 
-    vvPluginSupport::destroy();
     vvMSController::destroy();
     vvConfig::destroy();
     vvCommandLine::destroy();
+    vvPluginSupport::destroy();
+
+    while (numTuis() > 0) // delete connection to TUI only after all menues have been destroyed, otherwise we get a deadlock because we can't send messages to the TUI any more
+    {
+        popTui();
+    }
 #ifdef DOTIMING
     coTimer::quit();
 #endif
