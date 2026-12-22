@@ -1374,7 +1374,7 @@ void ViewPoints::saveAllViewPoints()
         std::stringstream tangentOutString;
         for (size_t i = 0; i < 3; i++)
             tangentOutString << viewDesc->getTangentOut()[i] << " ";
-        writeQDocNode(viewpointElement, doc, "TANGENT_IN", tangentOutString.str());
+        writeQDocNode(viewpointElement, doc, "TANGENT_OUT", tangentOutString.str());
 
         coVRDOMDocument::instance()->getRootElement().appendChild(viewpointElement);
         //viewpointElement.appendChild(stoptimeElement);
