@@ -535,6 +535,7 @@ MACRO(VIVE_ADD_PLUGIN_TARGET targetname)
   )
   INCLUDE_DIRECTORIES(
     "${COVISEDIR}/src/VIVE"
+    "${COVISEDIR}/src/OpenCOVER"
   )
   IF(APPLE)
     ADD_LIBRARY(${targetname} MODULE ${ARGN} ${SOURCES} ${HEADERS})

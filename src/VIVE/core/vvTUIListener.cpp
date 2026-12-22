@@ -42,4 +42,12 @@ void vvTUIListener::tabletLoadFilesEvent(char * /*nodeName*/)
 {
 }
 
+void vvTUIListener::tabletBrowserEditEvent(vvTUIElement *, int, const char *, const char *, const char *, int)
+{
+}
+
+void vvTUIListener::tabletTextureEvent(vvTUIElement *)
+{
+}
+
 }

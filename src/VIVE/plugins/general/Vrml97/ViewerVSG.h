@@ -73,28 +73,32 @@ public:
 private:
     struct ObjectState
     {
-        vsg::ref_ptr<vsg::MatrixTransform> node;
-        std::vector<vsg::ref_ptr<vsg::Group>> parents;
+        vsg::ref_ptr<vsg::Node> node;
+        std::vector<vsg::ref_ptr<vsg::Node>> parents;
         vsg::dmat4 matrix;
-        vrml::VrmlNode *source = nullptr;
+        int choice = -1;
     };
-    Object attach(vsg::ref_ptr<vsg::Node> node);
+    Object attach(vsg::ref_ptr<vsg::Node> node, bool switchNode = false);
+    void attachToCurrent(ObjectState &state);
     Object setLight(vsg::ref_ptr<vsg::Node> node);
     Object mesh(const std::vector<vsg::vec3> &, const std::vector<vsg::vec3> &,
                 const std::vector<vsg::vec4> &, VkPrimitiveTopology,
                 const std::vector<vsg::vec2> & = {});
     void attachObject(ObjectState &object);
-    vsg::Group *currentGroup() const;
+    vsg::Node *currentGroup() const;
     vsg::dmat4 currentMatrix() const;
     vsg::ref_ptr<vsg::Group> root;
     std::unordered_map<Object, std::unique_ptr<ObjectState>> objects;
     std::unordered_map<vrml::VrmlNode *, Object> lightObjects;
+    std::unordered_map<vrml::VrmlNode *, Object> switchObjects;
     std::vector<ObjectState *> stack;
     vsg::vec4 color{0.8f, 0.8f, 0.8f, 1};
     vsg::ref_ptr<vsg::Data> activeTexture;
     std::unordered_map<TextureObject, vsg::ref_ptr<vsg::Data>> textures;
     vsg::dmat4 lastViewpoint;
+    vsg::dmat4 lastLodViewer, lastLodBase;
     bool haveViewpoint = false;
+    bool hasLod = false;
     bool changed = false;
     bool initialized = false;
 };

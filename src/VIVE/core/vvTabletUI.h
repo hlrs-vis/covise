@@ -13,6 +13,9 @@
 #include <map>
 #include <list>
 #include <string>
+#include <mutex>
+#include <vsg/core/ref_ptr.h>
+#include <vsg/nodes/Node.h>
 
 #ifndef _M_CEE //no future in Managed VIVE
 #include <future>

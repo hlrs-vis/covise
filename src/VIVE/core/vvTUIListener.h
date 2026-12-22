@@ -76,6 +76,9 @@ public:
     virtual void tabletReleaseEvent(vvTUIElement *tUIItem);
     virtual void tabletCurrentEvent(vvTUIElement *tUIItem);
     virtual void tabletDataEvent(vvTUIElement *tUIItem, covise::TokenBuffer &tb);
+    virtual void tabletTextureEvent(vvTUIElement *);
+    virtual void tabletBrowserEditEvent(vvTUIElement *, int action, const char *path,
+        const char *parent, const char *other, int value);
 };
 
 #ifdef WIN32

@@ -6,6 +6,7 @@
 #include <core/vvViewer.h>
 #include <vrml97/vrml/VrmlScene.h>
 #include <vrml97/vrml/VrmlNodeLight.h>
+#include <vrml97/vrml/VrmlNodeLOD.h>
 #include <vrml97/vrml/VrmlNodeSwitch.h>
 #include <algorithm>
 #include <cmath>
@@ -33,12 +34,19 @@ vsg::dmat4 translation(const float *v, double sign = 1)
     return v ? vsg::translate(vsg::dvec3(v[0], v[1], v[2]) * sign) : vsg::dmat4{};
 }
 
-void detach(vsg::Group *parent, vsg::Node *node)
+void detach(vsg::Node *parent, vsg::Node *node)
 {
-    if (!parent) return;
-    auto &children = parent->children;
-    children.erase(std::remove_if(children.begin(), children.end(),
-        [node](const auto &child) { return child.get() == node; }), children.end());
+    if (auto *group = dynamic_cast<vsg::Group *>(parent))
+    {
+        auto &children = group->children;
+        children.erase(std::remove_if(children.begin(), children.end(),
+            [node](const auto &child) { return child.get() == node; }), children.end());
+    }
+    else if (auto *sw = dynamic_cast<vsg::Switch *>(parent))
+    {
+        for (auto &child : sw->children)
+            if (child.node.get() == node) { child.mask = vsg::MASK_OFF; child.node = vsg::Group::create(); }
+    }
 }
 }
 
@@ -53,7 +61,9 @@ bool ViewerVSG::update(double time)
 {
     VrmlNodeTimesteps::update();
     bool updated = d_scene->update(time);
-    bool redrawNeeded = updated || d_scene->isModified() || !initialized;
+    bool lodViewChanged = hasLod &&
+        (lastLodViewer != vv->getViewerMat() || lastLodBase != vv->getBaseMat());
+    bool redrawNeeded = updated || d_scene->isModified() || !initialized || lodViewChanged;
     if (redrawNeeded) redraw();
     return redrawNeeded;
 }
@@ -69,6 +79,8 @@ void ViewerVSG::redraw()
             [this](const auto &p) { return p.get() == root.get(); }), parents.end());
     }
     d_scene->render(this);
+    lastLodViewer = vv->getViewerMat();
+    lastLodBase = vv->getBaseMat();
     initialized = true;
     if (changed)
     {
@@ -78,7 +90,7 @@ void ViewerVSG::redraw()
     }
 }
 
-vsg::Group *ViewerVSG::currentGroup() const
+vsg::Node *ViewerVSG::currentGroup() const
 {
     return stack.empty() ? root.get() : stack.back()->node.get();
 }
@@ -90,44 +102,66 @@ vsg::dmat4 ViewerVSG::currentMatrix() const
     return m;
 }
 
-ViewerVSG::Object ViewerVSG::attach(vsg::ref_ptr<vsg::Node> child)
+ViewerVSG::Object ViewerVSG::attach(vsg::ref_ptr<vsg::Node> child, bool switchNode)
 {
     auto state = std::make_unique<ObjectState>();
-    state->node = vsg::MatrixTransform::create();
-    if (child) state->node->addChild(child);
-    auto *parent = currentGroup();
-    parent->addChild(state->node);
-    state->parents.emplace_back(parent);
+    if (switchNode) state->node = vsg::Switch::create();
+    else state->node = vsg::MatrixTransform::create();
+    if (child) static_cast<vsg::Group *>(state->node.get())->addChild(child);
+    attachToCurrent(*state);
     auto key = reinterpret_cast<Object>(state.get());
     objects.emplace(key, std::move(state));
     changed = true;
     return key;
 }
 
+void ViewerVSG::attachToCurrent(ObjectState &state)
+{
+    auto *parent = currentGroup();
+    if (auto *sw = dynamic_cast<vsg::Switch *>(parent))
+    {
+        int choice = stack.back()->choice;
+        if (choice < 0) return;
+        while (sw->children.size() <= static_cast<size_t>(choice))
+            sw->children.push_back({vsg::MASK_OFF, vsg::Group::create()});
+        sw->children[choice].node = state.node;
+        sw->children[choice].mask = vsg::MASK_ALL;
+    }
+    else if (auto *group = dynamic_cast<vsg::Group *>(parent))
+    {
+        auto &children = group->children;
+        if (std::none_of(children.begin(), children.end(),
+            [&state](const auto &child) { return child.get() == state.node.get(); }))
+            group->addChild(state.node);
+    }
+    if (std::none_of(state.parents.begin(), state.parents.end(),
+        [parent](const auto &p) { return p.get() == parent; }))
+        state.parents.emplace_back(parent);
+}
+
 ViewerVSG::Object ViewerVSG::beginObject(const char *name, bool, vrml::VrmlNode *node)
 {
-    if (dynamic_cast<vrml::VrmlNodeLight *>(node))
+    bool isLod = dynamic_cast<vrml::VrmlNodeLOD *>(node) != nullptr;
+    bool isSwitch = dynamic_cast<vrml::VrmlNodeSwitch *>(node) || isLod;
+    hasLod |= isLod;
+    bool isLight = dynamic_cast<vrml::VrmlNodeLight *>(node) != nullptr;
+    if (isSwitch || isLight)
     {
-        auto it = lightObjects.find(node);
-        if (it != lightObjects.end())
+        auto &cache = isSwitch ? switchObjects : lightObjects;
+        auto it = cache.find(node);
+        if (it != cache.end())
         {
             auto *state = objects.at(it->second).get();
-            auto *parent = currentGroup();
-            auto &children = parent->children;
-            if (std::none_of(children.begin(), children.end(),
-                [state](const auto &child) { return child.get() == state->node.get(); }))
-                parent->addChild(state->node);
-            if (std::none_of(state->parents.begin(), state->parents.end(),
-                [parent](const auto &p) { return p.get() == parent; }))
-                state->parents.emplace_back(parent);
+            attachToCurrent(*state);
             stack.push_back(state);
+            if (isSwitch) setChoice(-1);
             return it->second;
         }
     }
-    auto key = attach({});
+    auto key = attach({}, isSwitch);
     auto *state = objects.at(key).get();
-    state->source = node;
-    if (dynamic_cast<vrml::VrmlNodeLight *>(node)) lightObjects[node] = key;
+    if (isSwitch) switchObjects[node] = key;
+    else if (isLight) lightObjects[node] = key;
     if (name) state->node->setValue("name", name);
     stack.push_back(state);
     return key;
@@ -135,14 +169,16 @@ ViewerVSG::Object ViewerVSG::beginObject(const char *name, bool, vrml::VrmlNode 
 
 void ViewerVSG::setChoice(int choice)
 {
-    if (stack.size() < 1) return;
+    if (stack.empty()) return;
     auto *state = stack.back();
-    auto *node = dynamic_cast<vrml::VrmlNodeSwitch *>(state->source);
-    if (node && (choice < 0 || choice != node->getWhichChoice()))
+    auto *sw = dynamic_cast<vsg::Switch *>(state->node.get());
+    if (!sw) return;
+    state->choice = choice;
+    for (size_t i = 0; i < sw->children.size(); ++i)
     {
-        for (auto &parent : state->parents) detach(parent, state->node);
-        state->parents.clear();
-        changed = true;
+        auto mask = choice >= 0 && i == static_cast<size_t>(choice) && sw->children[i].node
+            ? vsg::MASK_ALL : vsg::MASK_OFF;
+        if (sw->children[i].mask != mask) { sw->children[i].mask = mask; changed = true; }
     }
 }
 
@@ -156,10 +192,8 @@ ViewerVSG::Object ViewerVSG::insertReference(Object key)
     auto it = objects.find(key);
     if (it != objects.end())
     {
-        auto *parent = currentGroup();
         auto &state = *it->second;
-        parent->addChild(state.node);
-        state.parents.emplace_back(parent);
+        attachToCurrent(state);
         changed = true;
     }
     return key;
@@ -181,6 +215,9 @@ void ViewerVSG::removeObject(Object key)
     for (auto light = lightObjects.begin(); light != lightObjects.end();)
         if (light->second == key) light = lightObjects.erase(light);
         else ++light;
+    for (auto sw = switchObjects.begin(); sw != switchObjects.end();)
+        if (sw->second == key) sw = switchObjects.erase(sw);
+        else ++sw;
     objects.erase(it);
     changed = true;
 }
@@ -189,8 +226,10 @@ ViewerVSG::Object ViewerVSG::setLight(vsg::ref_ptr<vsg::Node> node)
 {
     if (stack.empty()) return 0;
     auto *state = stack.back();
-    state->node->children.clear();
-    state->node->addChild(node);
+    auto *group = dynamic_cast<vsg::Group *>(state->node.get());
+    if (!group) return 0;
+    group->children.clear();
+    group->addChild(node);
     changed = true;
     return reinterpret_cast<Object>(state);
 }
@@ -249,7 +288,8 @@ void ViewerVSG::setTransform(float *center, float *rot, float *scale, float *sca
     auto m = translation(trans) * translation(center) * rotation(rot) * rotation(scaleRot)
         * s * rotation(inverseRot) * translation(center, -1);
     stack.back()->matrix = m;
-    stack.back()->node->matrix = m;
+    auto *transform = dynamic_cast<vsg::MatrixTransform *>(stack.back()->node.get());
+    if (transform) transform->matrix = m;
     changed = true;
 }
 

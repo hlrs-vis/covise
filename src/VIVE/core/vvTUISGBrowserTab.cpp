@@ -1,4 +1,6 @@
 #include "vvTabletUI.h"
+#include <vsg/nodes/MatrixTransform.h>
+#include "vvSelectionManager.h"
 #include "vvPluginSupport.h"
 
 #include <util/coTabletUIMessages.h>
@@ -254,7 +256,7 @@ void vvTUISGBrowserTab::parseTextureMessage(TokenBuffer &tb)
             }
             if (listener)
             {
-                listener->tabletEvent(this);
+                listener->tabletTextureEvent(this);
             }
         }
     }
@@ -410,6 +412,7 @@ void vvTUISGBrowserTab::sendProperties(std::string path, std::string pPath, int 
 void vvTUISGBrowserTab::sendCurrentNode(vsg::Node *node, std::string path)
 {
     currentNode = node;
+    currentPath = path;
     visitorMode = CURRENT_NODE;
 
     if (listener)
@@ -639,138 +642,29 @@ std::vector<std::string> vvTUISGBrowserTab::parsePathString(std::string path)
     return path_indices;
 }
 
-vsg::ref_ptr<vsg::Node>  vvTUISGBrowserTab::getNode(std::string path)
+vsg::ref_ptr<vsg::Node> vvTUISGBrowserTab::getNode(std::string path)
 {
-    vsg::ref_ptr<vsg::Node> objectsRoot_node = vv->getObjectsRoot();
-    vsg::ref_ptr<vsg::Node> vrmlRoot_node = dynamic_cast<vsg::Group*>(objectsRoot_node.get())->children[1];
-
-
-    std::vector<std::string> path_str_vector = vvTUISGBrowserTab::parsePathString(path);
-
-    vsg::ref_ptr<vsg::Node> path_cursorNode = nullptr;
-
-    for (int i = 0; i < path_str_vector.size(); i++)
-    {
-        int path_index = -1;
-        std::string path_str_index;
-
-        try
-        {
-            path_index = std::stoi(path_str_vector[i]);
-        }
-        catch(const std::exception& /*e*/)
-        {
-            // std::cerr << e.what() << '\n';
-
-            path_str_index = path_str_vector[i];
-        }
-        
-        if (path_index != -1)
-        {
-            path_cursorNode = dynamic_cast<vsg::Group*>(path_cursorNode.get())->children[path_index];
-        }
-        else if (!path_str_index.empty())
-        {
-            if (path_str_index == "ROOT")
-            {
-                path_cursorNode = objectsRoot_node;
-            }
-            else if (path_str_index == "VRMLRoot")
-            {
-                path_cursorNode = vrmlRoot_node;
-            }
-        }
-    }
-
-    return path_cursorNode;
+    return vsg::ref_ptr<vsg::Node>(vvSelectionManager::validPath(path));
 }
-
 void vvTUISGBrowserTab::addNode(const char* nodePath, int nodeType)
 {
-    std::string nodePath_str = std::string(nodePath);
-    vsg::ref_ptr<vsg::Node> currentNode = dynamic_cast<vsg::Group*>(vvTUISGBrowserTab::getNode(nodePath_str).get())->children[0];
-
-    switch (nodeType)
-    {
-        case SG_GROUP:
-        {
-            dynamic_cast<vsg::Group*>(currentNode.get())->addChild(vsg::Group::create());
-            
-            std::cout << "Added new GROUP to: " << nodePath_str << std::endl;
-
-            break;
-        }
-
-        case SG_MATRIX_TRANSFORM:
-        {
-            dynamic_cast<vsg::Group*>(currentNode.get())->addChild(vsg::MatrixTransform::create());
-
-            std::cout << "Added new MATRIX TRANSFORM to: " << nodePath_str << std::endl;
-
-            break;
-        }
-
-        default:
-        {
-            break;
-        }
-    }
+    if (listener) listener->tabletBrowserEditEvent(this, TABLET_BROWSER_ADDED_NODE, nodePath, "", "", nodeType);
 }
 
 void vvTUISGBrowserTab::removeNode(const char* nodePath, const char* parent_nodePath)
 {
-    std::string nodePath_str = std::string(nodePath);
-    std::string parentPath_str = std::string(parent_nodePath);
-
-    vsg::ref_ptr<vsg::Node> node_remove = vvTUISGBrowserTab::getNode(nodePath_str);
-    vsg::ref_ptr<vsg::Node> parentNode = vvTUISGBrowserTab::getNode(parentPath_str);
-
-    vv->removeNode(node_remove);
-
+    if (listener) listener->tabletBrowserEditEvent(this, TABLET_BROWSER_REMOVED_NODE, nodePath, parent_nodePath, "", 0);
 }
 
 void vvTUISGBrowserTab::moveNode(const char* nodePath, const char* oldParent_nodePath, const char* newParent_nodePath, unsigned int dropIndex)
 {
-    std::string oldPath_str = std::string(nodePath);
-    std::string oldParent_str = std::string(oldParent_nodePath);
-    std::string newParent_str = std::string(newParent_nodePath);
-
-    vsg::ref_ptr<vsg::Node> oldPath_node = vvTUISGBrowserTab::getNode(oldPath_str);
-    vsg::ref_ptr<vsg::Node> oldParent_node = vvTUISGBrowserTab::getNode(oldParent_str);
-    vsg::ref_ptr<vsg::Node> newParent_node = vvTUISGBrowserTab::getNode(newParent_str);
-
-    if (vvPluginSupport::removeChild(dynamic_cast<vsg::Group*>(oldParent_node.get()), oldPath_node))
-    {
-
-        if ((dropIndex <= -1) || (dropIndex >= dynamic_cast<vsg::Group*>(newParent_node.get())->children.size()))
-        {
-            // oldParent_node->asGroup()->removeChild(oldPath_node);
-            dynamic_cast<vsg::Group*>(newParent_node.get())->addChild(oldPath_node);
-        }
-        else
-        {
-            // oldParent_node->asGroup()->removeChild(oldPath_node);
-            auto& children = dynamic_cast<vsg::Group*>(newParent_node.get())->children;
-            children.insert(children.begin()+dropIndex, oldPath_node);
-        }
-    }
+    if (listener) listener->tabletBrowserEditEvent(this, TABLET_BROWSER_MOVED_NODE, nodePath, oldParent_nodePath,
+                                                    newParent_nodePath, static_cast<int>(dropIndex));
 }
 
 void vvTUISGBrowserTab::renameNode(const char* nodePath, const char* nodeNewName)
 {
-    std::string nodePath_str = std::string(nodePath);
-    // std::string nodeNewName_str = std::string(nodeNewName);
-
-    std::cout << nodePath_str << std::endl;
-
-    vsg::ref_ptr<vsg::Node> path_node = vvTUISGBrowserTab::getNode(nodePath_str);
-    vsg::ref_ptr<vsg::Node> outlinedObject_node = dynamic_cast<vsg::Group*>(path_node.get())->children[0];
-
-    // vsg::ref_ptr<vsg::Group> parent_group = path_node->getParent(0);
-    
-    // path_node = parent_group->getChild(parent_group->getChildIndex(path_node));
-
-    outlinedObject_node->setValue("name",nodeNewName);
+    if (listener) listener->tabletBrowserEditEvent(this, TABLET_BROWSER_RENAMED_NODE, nodePath, "", nodeNewName, 0);
 }
 
 void vvTUISGBrowserTab::parseMessage(TokenBuffer &tb)
@@ -969,7 +863,7 @@ void vvTUISGBrowserTab::parseMessage(TokenBuffer &tb)
             tb >> path;
             tb >> node_type;
 
-            vvTUISGBrowserTab::addNode(path, node_type);
+            if (listener) listener->tabletBrowserEditEvent(this, TABLET_BROWSER_ADDED_NODE, path, "", "", node_type);
 
             break;
         }
@@ -983,7 +877,7 @@ void vvTUISGBrowserTab::parseMessage(TokenBuffer &tb)
             tb >> path;
             tb >> parentPath;
 
-            vvTUISGBrowserTab::removeNode(path, parentPath);
+            if (listener) listener->tabletBrowserEditEvent(this, TABLET_BROWSER_REMOVED_NODE, path, parentPath, "", 0);
 
             break;
         }
@@ -1000,7 +894,7 @@ void vvTUISGBrowserTab::parseMessage(TokenBuffer &tb)
             tb >> newParent_path;
             tb >> drop_index;
 
-            vvTUISGBrowserTab::moveNode(old_path, oldParent_path, newParent_path, drop_index);
+            if (listener) listener->tabletBrowserEditEvent(this, TABLET_BROWSER_MOVED_NODE, old_path, oldParent_path, newParent_path, drop_index);
 
             break;
         }
@@ -1013,7 +907,7 @@ void vvTUISGBrowserTab::parseMessage(TokenBuffer &tb)
             tb >> path;
             tb >> newName;
 
-            vvTUISGBrowserTab::renameNode(path, newName);
+            if (listener) listener->tabletBrowserEditEvent(this, TABLET_BROWSER_RENAMED_NODE, path, "", newName, 0);
             break;
         }
 

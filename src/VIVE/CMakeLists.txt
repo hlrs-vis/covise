@@ -61,7 +61,10 @@ COVISE_FIND_PACKAGE(CURL)
 using(CURL optional)
 
 include_directories(${COVISE_INCLUDE_DIRS})
-include_directories(.)
+include_directories(
+    "${COVISEDIR}/src/VIVE"
+    "${COVISEDIR}/src/OpenCOVER"
+  )
 
 
 ADD_SUBDIRECTORY(ViveConfig)

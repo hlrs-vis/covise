@@ -6,6 +6,7 @@
  * License: LGPL 2+ */
 
 #include "vvSelectionManager.h"
+#include "vvSceneGraphPath.h"
 #include "vvPluginSupport.h"
 #include "vvIntersection.h"
 #include <OpenVRUI/coNavInteraction.h>
@@ -397,19 +398,24 @@ void vvSelectionManager::addSelection(const vsg::Group *parent, const vsg::Node 
 {
     if ((!parent) || (!selectedNode))
         return;
+    for (const auto &node : selectedNodeList)
+        if (node.get() == selectedNode) return;
 
     if (send)
     {
         covise::TokenBuffer tb;
         tb << vrb::ADD_SELECTION;
-        tb <<generatePath(parent);
+        tb << generatePath(parent);
         tb << generatePath(selectedNode);
-        covise::Message msg;
+        covise::Message msg(tb);
         msg.type = covise::COVISE_MESSAGE_VRB_MESSAGE;
         vv->sendVrbMessage(&msg);
     }
 
-    vsg::Group *selectionNode = NULL;
+    selectedNodeList.emplace_back(const_cast<vsg::Node *>(selectedNode));
+    selectedParentList.emplace_back(const_cast<vsg::Group *>(parent));
+    selectionNodeList.emplace_back();
+    selectionChanged();
 
     /*vsg::Node *existNode = getHelperNode(parent, selectedNode, SELECTION);
    if(existNode)
@@ -501,7 +507,7 @@ void vvSelectionManager::clearSelection(bool send)
     {
         covise::TokenBuffer tb;
         tb << vrb::CLEAR_SELECTION;
-        covise::Message msg;
+        covise::Message msg(tb);
         msg.type = covise::COVISE_MESSAGE_VRB_MESSAGE;
         vv->sendVrbMessage(&msg);
     }
@@ -761,174 +767,10 @@ std::string vvSelectionManager::generateNames(vsg::Node *node)
 }
 std::string vvSelectionManager::generatePath(const vsg::Node *node)
 {
-    std::string name = "";
-    std::string newpath = "";
-    std::string oldpath = "";
-    int index = 0;
-    vsg::Group *parent = NULL;
-    vsg::Node *realNode = NULL;
-    bool arrive = false;
-    fprintf(stderr, "TODO:\n");
-
-    while (!arrive)
-    {
-        node->getValue("name",name);
-        if (node == vv->getObjectsRoot())
-        {
-            newpath = "ROOT";
-            if (!oldpath.empty())
-            {
-                newpath.append(";");
-                newpath.append(oldpath);
-            }
-            arrive = true;
-        }
-        else
-        {
-            /*if (node->getNumParents())
-            {
-
-                parent = node->getParent(0)->asGroup();
-                realNode = node;
-                while (isHelperNode(parent))
-                {
-
-                    node = parent;
-                    parent = parent->getParent(0)->asGroup();
-                }
-
-                for (unsigned int i = 0; parent && i < parent->children.size(); i++)
-                {
-                    if (parent->children[i] == node)
-                    {
-                        index = i;
-                    }
-                }
-
-                //CoOP
-                if (node->getParent(0) == vv->getObjectsRoot())
-                {
-                    newpath = realNode->getName();
-                }
-                else
-                {
-                    std::stringstream ss;
-                    ss << index;
-                    ss >> newpath;
-                }
-
-                if (!oldpath.empty())
-                {
-                    newpath.append(";");
-                    newpath.append(oldpath);
-                }
-
-                node = parent;
-            }
-            else
-            {
-                arrive = true;
-            }*/
-
-        } //end else
-
-        oldpath = newpath;
-
-    } //end while
-
-    return newpath;
+    return sceneGraphPath::fromRoot(vv->getObjectsRoot(), node);
 }
 
 vsg::Node *vvSelectionManager::validPath(std::string path)
 {
-    vsg::Node *returnValue = NULL;
-
-    char delims[] = ";";
-    char *result = NULL;
-    int i = 0;
-    vsg::Group *help = NULL;
-    vsg::Node *child = NULL;
-    vsg::Group *parent = NULL;
-
-    char *pathchar = new char[path.length() + 1];
-    strcpy(pathchar, path.c_str());
-
-    result = strtok(pathchar, delims);
-
-    while (result != NULL)
-    {
-        if (!strcmp(result, "ROOT"))
-        {
-            returnValue = vv->getObjectsRoot();
-        }
-        else
-        {
-            i = atoi(result);
-
-            while (isHelperNode(returnValue))
-            {
-                if (returnValue)
-                {
-                    help = dynamic_cast<vsg::Group*>(returnValue);
-                    if (help)
-                        returnValue = help->children[0];
-                    else
-                        returnValue = NULL;
-                }
-            }
-            if (returnValue)
-            {
-                help = dynamic_cast<vsg::Group*>(returnValue);
-                if (help)
-                {
-                    //CoOP
-                    if (isdigit(result[0]) && (((unsigned int)i) < help->children.size()))
-                    {
-                        returnValue = help->children[i];
-                        //else
-                        //ERROR Node was deleted?
-                    }
-                    else
-                    {
-                        std::string name = std::string(result);
-                        for (unsigned int j = 0; j < help->children.size(); j++)
-                        {
-                            child = help->children[j];
-                            while (isHelperNode(child))
-                            {
-                                parent = dynamic_cast<vsg::Group*>(child);
-                                if (parent)
-                                    child = parent->children[0];
-                                else
-                                    child = NULL;
-                            }
-                            if (child)
-                            {
-                                std::string n;
-                                child->getValue("name", name);
-                                if (n == name)
-                                    returnValue = child;
-                            }
-                        }
-                    }
-                }
-                else
-                    returnValue = NULL;
-            }
-        }
-        result = strtok(NULL, delims);
-    }
-
-    //path leads to a helper node
-    while (isHelperNode(returnValue))
-    {
-        help = dynamic_cast<vsg::Group*>(returnValue);
-        if (help!=NULL && help->children.size()>0)
-            returnValue = help->children[0];
-        else
-            returnValue = NULL;
-    }
-    delete[] pathchar;
-
-    return returnValue;
+    return sceneGraphPath::resolve(vv->getObjectsRoot(), path);
 }

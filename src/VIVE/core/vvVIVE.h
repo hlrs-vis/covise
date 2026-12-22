@@ -11,7 +11,7 @@
 #include <vsg/core/Visitor.h>
 #include <vsg/core/Inherit.h>
 #include <util/common.h>
-#include <../../OpenCOVER/OpenVRUI/coInteractionManager.h>
+#include <OpenVRUI/coInteractionManager.h>
 
 #include <vrb/client/VrbCredentials.h>
 

@@ -15,7 +15,7 @@
 #include <vsg/nodes/Switch.h>
 
 #include "ui/Owner.h"
-#include <../../OpenCOVER/OpenVRUI/coCombinedButtonInteraction.h>
+#include <OpenVRUI/coCombinedButtonInteraction.h>
 
 
 
