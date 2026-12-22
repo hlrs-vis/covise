@@ -8,3 +8,4 @@ function(vive_add_project_plugin target)
 endfunction()
 
 add_subdirectory(examples)
+add_subdirectory(general)

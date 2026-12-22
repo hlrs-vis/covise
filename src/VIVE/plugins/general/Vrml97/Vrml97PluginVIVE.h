@@ -11,11 +11,11 @@ namespace vive
 class ViewerVSG;
 class SystemVIVE;
 
-class Vrml97Plugin : public vvPlugin
+class Vrml97PluginVIVE : public vvPlugin
 {
 public:
-    Vrml97Plugin();
-    ~Vrml97Plugin() override;
+    Vrml97PluginVIVE();
+    ~Vrml97PluginVIVE() override;
     bool init() override;
     bool update() override;
     static int loadUrl(const Url &, vsg::Group *, const char *);
@@ -23,7 +23,7 @@ public:
     static int unloadFile(const char *, const char *);
 private:
     struct World;
-    static Vrml97Plugin *instance;
+    static Vrml97PluginVIVE *instance;
     std::unique_ptr<SystemVIVE> system;
     std::map<std::string, std::unique_ptr<World>> worlds;
     bool registered = false;

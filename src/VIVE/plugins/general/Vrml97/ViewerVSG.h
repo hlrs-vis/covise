@@ -2,6 +2,7 @@
    License: LGPL 2+ */
 #pragma once
 
+#include "Vrml97VIVEExport.h"
 #include <vrml97/vrml/config.h>
 #include <vrml97/vrml/Viewer.h>
 #include <vsg/all.h>
@@ -11,11 +12,13 @@
 
 namespace vive
 {
-class ViewerVSG : public vrml::Viewer
+class VRML97VIVE_EXPORT ViewerVSG : public vrml::Viewer
 {
 public:
     ViewerVSG(vrml::VrmlScene *scene, vsg::ref_ptr<vsg::Group> root);
     ~ViewerVSG() override;
+    ViewerVSG(const ViewerVSG &) = delete;
+    ViewerVSG &operator=(const ViewerVSG &) = delete;
     bool update(double time);
     void redraw();
     void getViewerMat(double *) override;

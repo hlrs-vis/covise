@@ -1,6 +1,7 @@
 /* This file is part of COVISE.
    License: LGPL 2+ */
 #include "ViewerVSG.h"
+#include "VrmlNodeTimesteps.h"
 #include <core/vvPluginSupport.h>
 #include <core/vvViewer.h>
 #include <vrml97/vrml/VrmlScene.h>
@@ -50,9 +51,11 @@ ViewerVSG::~ViewerVSG() = default;
 
 bool ViewerVSG::update(double time)
 {
+    VrmlNodeTimesteps::update();
     bool updated = d_scene->update(time);
-    if (updated || !initialized) redraw();
-    return updated;
+    bool redrawNeeded = updated || d_scene->isModified() || !initialized;
+    if (redrawNeeded) redraw();
+    return redrawNeeded;
 }
 
 void ViewerVSG::redraw()

@@ -1,12 +1,12 @@
 /* This file is part of COVISE.
    License: LGPL 2+ */
-#include "Vrml97Plugin.h"
+#include "Vrml97PluginVIVE.h"
 #include "ViewerVSG.h"
 #include "SystemVIVE.h"
+#include "Vrml97VIVE.h"
 #include <core/vvFileManager.h>
 #include <core/vvPluginSupport.h>
 #include <vrml97/vrml/VrmlScene.h>
-#include <vrml97/vrml/VrmlNamespace.h>
 #include <vsg/nodes/MatrixTransform.h>
 #include <algorithm>
 
@@ -15,17 +15,17 @@ namespace vive
 namespace
 {
 const FileHandler handlers[] = {
-    {Vrml97Plugin::loadUrl, Vrml97Plugin::loadFile, Vrml97Plugin::unloadFile, "wrl"},
-    {Vrml97Plugin::loadUrl, Vrml97Plugin::loadFile, Vrml97Plugin::unloadFile, "vrml"},
-    {Vrml97Plugin::loadUrl, Vrml97Plugin::loadFile, Vrml97Plugin::unloadFile, "vrml.gz"},
-    {Vrml97Plugin::loadUrl, Vrml97Plugin::loadFile, Vrml97Plugin::unloadFile, "wrl.gz"},
-    {Vrml97Plugin::loadUrl, Vrml97Plugin::loadFile, Vrml97Plugin::unloadFile, "wrz"},
-    {Vrml97Plugin::loadUrl, Vrml97Plugin::loadFile, Vrml97Plugin::unloadFile, "x3dv"},
-    {Vrml97Plugin::loadUrl, Vrml97Plugin::loadFile, Vrml97Plugin::unloadFile, "x3dv.gz"},
-    {Vrml97Plugin::loadUrl, Vrml97Plugin::loadFile, Vrml97Plugin::unloadFile, "x3dvz"}
+    {Vrml97PluginVIVE::loadUrl, Vrml97PluginVIVE::loadFile, Vrml97PluginVIVE::unloadFile, "wrl"},
+    {Vrml97PluginVIVE::loadUrl, Vrml97PluginVIVE::loadFile, Vrml97PluginVIVE::unloadFile, "vrml"},
+    {Vrml97PluginVIVE::loadUrl, Vrml97PluginVIVE::loadFile, Vrml97PluginVIVE::unloadFile, "vrml.gz"},
+    {Vrml97PluginVIVE::loadUrl, Vrml97PluginVIVE::loadFile, Vrml97PluginVIVE::unloadFile, "wrl.gz"},
+    {Vrml97PluginVIVE::loadUrl, Vrml97PluginVIVE::loadFile, Vrml97PluginVIVE::unloadFile, "wrz"},
+    {Vrml97PluginVIVE::loadUrl, Vrml97PluginVIVE::loadFile, Vrml97PluginVIVE::unloadFile, "x3dv"},
+    {Vrml97PluginVIVE::loadUrl, Vrml97PluginVIVE::loadFile, Vrml97PluginVIVE::unloadFile, "x3dv.gz"},
+    {Vrml97PluginVIVE::loadUrl, Vrml97PluginVIVE::loadFile, Vrml97PluginVIVE::unloadFile, "x3dvz"}
 };
 }
-struct Vrml97Plugin::World
+struct Vrml97PluginVIVE::World
 {
     vsg::ref_ptr<vsg::Group> parent;
     vsg::ref_ptr<vsg::MatrixTransform> root;
@@ -45,9 +45,9 @@ struct Vrml97Plugin::World
         }
     }
 };
-Vrml97Plugin *Vrml97Plugin::instance = nullptr;
-Vrml97Plugin::Vrml97Plugin() : vvPlugin("Vrml97") {}
-Vrml97Plugin::~Vrml97Plugin()
+Vrml97PluginVIVE *Vrml97PluginVIVE::instance = nullptr;
+Vrml97PluginVIVE::Vrml97PluginVIVE() : vvPlugin("Vrml97") {}
+Vrml97PluginVIVE::~Vrml97PluginVIVE()
 {
     if (registered)
         for (const auto &handler : handlers)
@@ -57,23 +57,23 @@ Vrml97Plugin::~Vrml97Plugin()
     system.reset();
     if (instance == this) instance = nullptr;
 }
-bool Vrml97Plugin::init()
+bool Vrml97PluginVIVE::init()
 {
     if (instance || vrml::System::the) return false;
     system = std::make_unique<SystemVIVE>();
     vrml::System::the = system.get();
     instance = this;
     // Initialize the runtime's standard node types before accepting files.
-    vrml::VrmlNamespace namespaceInitializer;
+    registerVrml97Nodes();
     for (const auto &handler : handlers) vvFileManager::instance()->registerFileHandler(&handler);
     registered = true;
     return true;
 }
-int Vrml97Plugin::loadUrl(const Url &url, vsg::Group *parent, const char *key)
+int Vrml97PluginVIVE::loadUrl(const Url &url, vsg::Group *parent, const char *key)
 {
     return loadFile(url.str().c_str(), parent, key);
 }
-int Vrml97Plugin::loadFile(const char *file, vsg::Group *parent, const char *)
+int Vrml97PluginVIVE::loadFile(const char *file, vsg::Group *parent, const char *)
 {
     if (!instance || !file || !*file) return -1;
     auto world = std::make_unique<World>();
@@ -93,12 +93,12 @@ int Vrml97Plugin::loadFile(const char *file, vsg::Group *parent, const char *)
     instance->worlds[file] = std::move(world);
     return 0;
 }
-int Vrml97Plugin::unloadFile(const char *file, const char *)
+int Vrml97PluginVIVE::unloadFile(const char *file, const char *)
 {
     if (!instance || !file) return -1;
     return instance->worlds.erase(file) ? 0 : -1;
 }
-bool Vrml97Plugin::update()
+bool Vrml97PluginVIVE::update()
 {
     bool changed = false;
     if (system) system->update();
@@ -107,4 +107,4 @@ bool Vrml97Plugin::update()
     return changed;
 }
 }
-VIVEPLUGIN(vive::Vrml97Plugin)
+VIVEPLUGIN(vive::Vrml97PluginVIVE)
